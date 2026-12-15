@@ -1,0 +1,9 @@
+{
+  "catalog_version": "example-1",
+  "synthetic": true,
+  "entries": [
+    {"source": "steam", "source_game_id": "294100", "review": "reviewed"},
+    {"source": "steam", "source_game_id": "251570", "review": "reviewed"},
+    {"source": "steam", "source_game_id": "427520", "review": "pending"}
+  ]
+}
