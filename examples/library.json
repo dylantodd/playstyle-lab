@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "source": "steam",
+  "games": [
+    {"source_game_id": "294100", "title": "RimWorld", "minutes": 36000},
+    {"source_game_id": "251570", "title": "7 Days to Die", "minutes": 15000},
+    {"source_game_id": "427520", "title": "Factorio", "minutes": 6000},
+    {"source_game_id": "0", "title": "Sample game", "minutes": 3000},
+    {"source_game_id": "620", "title": "Portal 2", "minutes": 0},
+    {"source_game_id": "289070", "title": "Sid Meier's Civilization VI", "minutes": null}
+  ]
+}
