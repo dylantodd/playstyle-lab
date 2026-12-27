@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "playstyle-lab"
+version = "0.1.0.dev1"
+description = "Offline analysis of recorded playtime and game catalog coverage."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools]
+packages = ["playstyle"]
