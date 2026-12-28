@@ -32,6 +32,14 @@ Compare three predictions for returning participants, starting with the most pop
 
 **What could change the product?** If a short question about play style predicts task choice as well as the library, ask it. If gaming data adds no predictive value, retain the reflection tool and retire the predictive claim. A small friends-and-family trial checks usability and feasibility.
 
+## A distinction worth testing in the engagement pilot
+
+Consider a player who designs a colony that can run unattended, turns up the speed and still enjoys watching. When supplies run short, the player intervenes and improves the rules. Describing this as a dislike of maintenance misses a possible preference for reducing the need for manual intervention.
+
+For the operations task, let players choose which follow-up they would do again. One version requires repeated manual dispatch. A second allows setting priorities and handing off routine work. A third asks them to respond when the rules fail. Match the time and feedback across versions, vary the order, and record prior experience. Ask separately whether they want to tune a system they built or one they inherited.
+
+A useful result would distinguish enjoyment of design, reliable operation and exception handling. A game title or last-played date alone cannot distinguish them.
+
 ## Participation boundaries
 
 Using the product, volunteering for research and sharing a report with a recruiter are three independent choices. A personal import grants no permission for the other two. Keep the first pilot local. Before a formal study, settle the protocol, consent, data retention, withdrawal process and any institutional review requirements with the research team.

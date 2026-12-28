@@ -1,6 +1,6 @@
 # Steam sources and the library snapshot
 
-[Project overview](../../README.md) · Proposed contract for v0.1.0
+[Project overview](../../README.md) · Working contract for v0.1.0
 
 The first deliverable is a local report built from a player-requested import or an invented example. The report must work with no network access once the snapshot exists.
 
@@ -14,8 +14,10 @@ A platform adapter handles identity, access, requests and response parsing. Its 
 | `synthetic` | True only for invented examples. |
 | `source` | Platform name, initially `steam`. |
 | `games[].source_game_id` | Platform ID as text. On Steam this is an AppID. Match using the pair of source and ID, never a title. |
-| `games[].title` | Display text. Fall back to the source ID if a title is missing. Escape it in HTML. |
+| `games[].title` | Display text. Use the source ID internally if missing. Show an untitled placeholder in reports. Escape all imported text in HTML. |
 | `games[].minutes` | Nonnegative whole minutes or `null` for unavailable time. A reported zero is distinct from missing data. |
+| `games[].last_played_at` | Optional UTC Unix seconds. A missing value or timestamp zero means unknown. |
+| `games[].minutes_2weeks` | Optional minutes in Steam’s two-week window. Missing means unknown. A reported zero is preserved. |
 
 See the [sample snapshot](../../examples/library.json) and [separate example catalog](../../examples/catalog.json). AppID `0` is an intentionally unmatched placeholder in this sample only. The review statuses illustrate the calculation. They do not represent completed behavioral studies.
 
@@ -33,17 +35,24 @@ Use the [public Web API host](https://partner.steamgames.com/doc/webapi_overview
 | [Player achievements, game schemas and global rates](https://partner.steamgames.com/doc/webapi/ISteamUserStats) | Later evidence for individual accomplishments where available. | Global percentages lack player-level co-occurrence and comparable-hours groups. |
 | [O*NET database](https://www.onetcenter.org/database.html) | Later comparison to tasks and work activities, with source version and attribution. | A mapping is a hypothesis, subject to separate evaluation. |
 
-Verify the actual response fields against one authorized import before freezing the parser. Convert a supplied lifetime value in `playtime_forever` to `minutes` without rounding. Never invent a zero for a missing field. Report an explicitly confirmed empty library separately from unavailable data, invalid credentials, lookup failure and network errors. If Steam does not reveal why data is unavailable, say so.
+The importer uses the [key header](https://partner.steamgames.com/doc/webapi_overview/auth) over HTTPS. Both the live path and the invented response use the same parser. An explicit count is required. Reject mismatches, redirects and duplicate records. Verify the response fields against one authorized import before freezing the parser.
+
+The [player protocol definition](https://github.com/SteamTracking/SteamTracking/blob/master/Protobufs/steammessages_player.steamclient.proto) lists optional `rtime_last_played` and `playtime_2weeks` fields. Interpret the former as [RTime32](https://partner.steamgames.com/doc/api/steam_api) and show the UTC date. Their availability in a Web API response is uncertain. No second request is made to fill gaps.
+
+The two-week window overlaps lifetime minutes. When the two counters are comparable, a positive two-week value smaller than lifetime implies some time on each side of that window. A single session might span the boundary. A larger two-week value than lifetime is flagged for investigation. Keep recent activity with missing lifetime time in `other_activity` outside coverage. Preserve the game ID inside the model and omit it from the report and JSON.
+
+Convert a supplied lifetime value in `playtime_forever` to `minutes` without rounding. Never invent a zero for a missing field. Report an explicitly confirmed empty library separately from unavailable data, invalid credentials, lookup failure and network errors. If Steam does not reveal why data is unavailable, say so.
 
 ## Catalog and coverage
 
-The report joins the snapshot to a catalog version using `(source, source_game_id)`. In this version, a catalog review means a human has checked the title's proposed activities against a dated source and documented what those activities can and cannot show. Only `reviewed` records count toward coverage. Unmatched and pending games still count in the denominator.
+The report joins the snapshot to a catalog version using `(source, source_game_id)`. In this version, a catalog review means a human has checked the title's proposed activities against a dated source and documented what those activities can and cannot show. The [review guide](game-reviews.md) explains which evidence needs checking. Only `reviewed` records count toward coverage. Unmatched and pending games still count in the denominator.
 
 1. Keep games with positive known minutes for both coverage denominators. Count zero and unknown values separately.
 2. **Time coverage** equals reviewed minutes divided by all known positive minutes.
 3. **Title coverage** equals reviewed played titles divided by all known played titles.
 4. If no positive time exists, display “Unavailable” for both ratios. Round only for display.
-5. Show the catalog version. The same library can have different coverage after a catalog update.
+5. A personal library without a real catalog has undefined coverage. A real, empty catalog gives zero coverage when positive playtime exists.
+6. Show the catalog version. The same library can have different coverage after a catalog update.
 
 For the invented example, 36,000 + 15,000 reviewed minutes out of 60,000 gives 85%. Two reviewed games out of four played gives 50%. These are descriptive statistics with different denominators.
 
@@ -53,4 +62,4 @@ A game tagged both strategy and simulation can appear in both category views. Ne
 
 Review the [Steam Web API terms](https://steamcommunity.com/dev/apiterms) before enabling live imports. Retrieve a player's data only on request. Make the purpose, storage location and retention clear. Keep the key outside source control and out of browser code, generated HTML, logs and exception messages.
 
-For the prototype, process inputs in memory and write only an explicitly requested local report in `reports/`. Never forward account data to an AI service. Keep real snapshots, screenshots, reports, profile URLs and identifiers out of GitHub. Use the fictional examples for tests. A hosted service, research dataset and third-party distribution each require a separate review of permissions and data handling.
+Follow the [import notice](../steam-import.md). Process inputs in memory and write only an explicitly requested local report in `reports/`. Never forward account data to an AI service. Keep real snapshots, screenshots, reports, profile URLs and identifiers out of GitHub. Use the fictional examples for tests. A hosted service, research dataset and third-party distribution each require a separate review of permissions and data handling.

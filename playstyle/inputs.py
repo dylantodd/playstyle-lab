@@ -14,6 +14,8 @@ class Game:
     game_id: str
     title: str
     minutes: int | None
+    last_played_at: int | None = None
+    minutes_2weeks: int | None = None
 
 
 @dataclass(frozen=True)
@@ -30,7 +32,7 @@ class Catalog:
     reviews: dict[tuple[str, str], str]
 
 
-def _unique_fields(pairs: list[tuple[str, object]]) -> dict:
+def unique_fields(pairs: list[tuple[str, object]]) -> dict:
     # json.load otherwise quietly keeps the last value of a repeated field.
     obj = dict(pairs)
     if len(obj) != len(pairs):
@@ -42,7 +44,7 @@ def read_json(path: Path, label: str) -> dict:
     """Keep local paths, credentials and raw input out of diagnostics."""
     try:
         with path.open(encoding="utf-8-sig") as stream:
-            data = json.load(stream, object_pairs_hook=_unique_fields)
+            data = json.load(stream, object_pairs_hook=unique_fields)
     except OSError as exc:
         raise InputError(f"Cannot read {label}. Check the file path and permissions.") from exc
     except json.JSONDecodeError as exc:
@@ -75,6 +77,14 @@ def _rows(data: dict, key: str, label: str) -> list[dict]:
     return rows
 
 
+def _optional_count(row: dict, field: str, where: str) -> int | None:
+    value = row.get(field)
+    # In Python, booleans are a subtype of int.
+    if value is not None and (type(value) is not int or value < 0):
+        raise InputError(f"{where}.{field} must be a nonnegative integer or null.")
+    return value
+
+
 def parse_library(data: dict) -> Library:
     version = data.get("schema_version")
     if type(version) is not int or version != 1:
@@ -86,14 +96,15 @@ def parse_library(data: dict) -> Library:
         game_id = _text(row, "source_game_id", where)
         if game_id in games:
             raise InputError(f"{where} has a duplicate game ID.")
-        minutes = row.get("minutes")
-        # JSON booleans become Python bools, which are also instances of int.
-        if minutes is not None and (type(minutes) is not int or minutes < 0):
-            raise InputError(f"{where}.minutes must be a nonnegative integer or null.")
+        minutes = _optional_count(row, "minutes", where)
+        recent = _optional_count(row, "minutes_2weeks", where)
+        last = _optional_count(row, "last_played_at", where)
+        if last is not None and last > 0xFFFFFFFF:
+            raise InputError(f"{where}.last_played_at exceeds the supported timestamp range.")
         title = row.get("title")
         if title is not None and not isinstance(title, str):
             raise InputError(f"{where}.title must be text or null.")
-        games[game_id] = Game(game_id, (title or "").strip() or game_id, minutes)
+        games[game_id] = Game(game_id, (title or "").strip() or game_id, minutes, last or None, recent)
     return Library(source, data["synthetic"], tuple(games.values()))
 
 

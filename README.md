@@ -2,25 +2,44 @@
 
 **Can the games we keep coming back to help us find work we would choose to do again?**
 
-Playstyle Lab is a career exploration project built around a player's own gaming history. The first tool measures how much of a library a curated game catalog can describe. It shows where the data ends before anyone tries to draw conclusions about the player.
+Playstyle Lab turns a game library into a local report. Compare long-term favorites with recent play, see where information is missing and check how much of the library a game catalog covers.
 
-**Available now** · Offline Python analysis and JSON output. Steam import and a local HTML report are the next two steps toward `v0.1.0`.
+**Developer preview · v0.1.0.dev2** · The offline demo works without a key. The optional Steam importer has been tested with simulated responses. A live comparison is pending.
 
-## Run the example
+## Open a report
 
-Use Python 3.10 or later. From the repository root, run one command. The tool uses only the standard library. It works offline without installing packages, signing in or supplying API keys.
+Use Python 3.10 or later from the repository root. The application uses only the standard library.
 
 **Windows PowerShell**
 
 ```powershell
-py -m playstyle
+py -m playstyle --steam-demo --open
 ```
 
 **macOS or Linux**
 
 ```sh
-python3 -m playstyle
+python3 -m playstyle --steam-demo --open
 ```
+
+Switch from **Lifetime** to **Last 2 weeks**. In the [invented Steam response](examples/steam-owned-games.json), RimWorld leads on lifetime hours while 7 Days to Die leads on recent minutes. A missing value stays unknown. The two-week totals overlap lifetime hours.
+
+![Demo report with a moonlit colony, ranked playtimes and two catalog coverage measures](docs/images/steam-demo.png)
+
+## Use your own library
+
+Read the [import and privacy guide](docs/steam-import.md) first. When you have a Steam Web API key, run `py -m playstyle --steam --open`. Enter your own profile URL or SteamID64 and key at the hidden prompts. Keep both out of shell arguments. Personal reports ignore the synthetic catalog.
+
+| Option | Result |
+| --- | --- |
+| No output option | Terminal summary. No report file is written. |
+| `--json` | Structured analysis on standard output |
+| `--html` | Save a new self-contained HTML file in `reports/` |
+| `--open` | Save the file and open it in your browser |
+
+## Inspect the original example
+
+Run `py -m playstyle` or `python3 -m playstyle` for the original offline snapshot.
 
 The [sample library](examples/library.json) contains six titles with invented playtimes. A separate [example catalog](examples/catalog.json) marks two as reviewed. This is the actual command output.
 
@@ -52,13 +71,13 @@ Titles with zero or unknown time stay visible in the counts. Only positive known
 
 ## Try another snapshot
 
-Use `--library` and `--catalog` to choose [versioned JSON inputs](docs/methodology/data-sources.md). Paths default to the two example files relative to the current directory. The command prints to the terminal and writes no report files.
+Use `--library` and `--catalog` to choose [versioned JSON inputs](docs/methodology/data-sources.md). Paths are relative to the current directory. The example catalog is used by default only for synthetic libraries.
 
 ```powershell
 py -m playstyle --library examples/library.json --catalog examples/catalog.json --json
 ```
 
-For macOS and Linux, replace `py` with `python3`. The text view shows the five most-played titles and the largest gap. JSON includes every played title, integer minutes, and coverage ratios from 0 to 1. Both ratios are `null` when no positive playtime is known. Invalid inputs produce an error on stderr and exit code 2.
+For macOS and Linux, replace `py` with `python3`. The text view shows the five most-played titles and the largest gap. JSON includes every played title, integer minutes, and coverage ratios from 0 to 1. Both ratios are `null` without an applicable catalog or positive lifetime minutes. If every duration is missing, total minutes are also `null`. Invalid inputs produce an error on stderr and exit code 2.
 
 **Experiment** · Copy the catalog to `private/catalog.json` in a new `private` folder. In that copy, change Factorio's `pending` entry to `reviewed` and give the catalog a new version. Run `py -m playstyle --catalog private/catalog.json`. Coverage should rise to 95% of hours and 75% of titles. The original examples stay unchanged.
 
@@ -68,34 +87,34 @@ For macOS and Linux, replace `py` with `python3`. The text view shows the five m
 py -m unittest -v
 ```
 
-The tests exercise the sample, incorrect inputs, missing values, cross-platform ID collisions and the command itself. They run offline with no third-party test runner.
+The tests exercise the sample, incorrect inputs, missing values, cross-platform ID collisions and the command itself. The suite also checks the Steam adapter, credential handling, overlapping time windows and HTML output. [GitHub Actions](.github/workflows/tests.yml) runs the offline suite on Linux and Windows.
 
 ## Why start with games?
 
 It started with an eight-hour session of *RimWorld*. Keeping a colony alive meant balancing workloads, managing shortages and deciding what had to change before winter. Somewhere along the way, an entire evening disappeared.
 
-Two people can put the same hours into that game for very different reasons. One keeps redesigning supply routes. Another follows the relationships between colonists. A useful career tool should know when to ask which one you are.
+When routines work, you can turn the speed up to 3× and watch. You can also keep refining defenses or step in when disaster strikes. Designing a process, watching it hold up and handling exceptions may each be rewarding for different reasons. The [game review method](docs/methodology/game-reviews.md) turns that distinction into a question a player can answer.
 
 ## How it fits together
 
 ```mermaid
 flowchart TD
     A[Sample or local JSON] --> B[Validate snapshot]
-    C[Steam import · planned] -.-> B
+    C[Steam response or offline demo] --> B
     B --> D[Analyze playtime and coverage]
     E[Versioned game catalog] --> D
     D --> F[Terminal summary]
     D --> G[JSON output]
-    D -.-> H[Local HTML · planned]
+    D --> H[Local HTML report]
 ```
 
-[Input validation](playstyle/inputs.py) handles file formats. [Analysis](playstyle/analysis.py) matches games by platform and ID, keeping calculations independent of the data source. The [command](playstyle/__main__.py) handles display and export.
+[Steam import](playstyle/steam.py) and [input validation](playstyle/inputs.py) produce a common snapshot. [Analysis](playstyle/analysis.py) matches games by platform and ID, keeping calculations independent of the data source. The [command](playstyle/__main__.py) and [HTML renderer](playstyle/report.py) consume the same summary.
 
 ## Release plan
 
 | Target | What a player can do |
 | --- | --- |
-| **v0.1.0** · Library snapshot | Analyze a library offline (available). Import from Steam and open a private HTML report (planned). |
+| **v0.1.0** · Library snapshot | Compare lifetime and recent play locally. Validate the live Steam path before the first release. |
 | **v0.2.0** · Player profile | Explore activity labels, see why each one appears and correct it. Share only a chosen summary. |
 | **v0.3.0** · Career exploration | Compare two job descriptions, identify recurring tasks and choose one work sample to try. |
 

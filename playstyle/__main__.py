@@ -1,69 +1,71 @@
 """Run with python -m playstyle from the repository root."""
 
 import argparse
+import getpass
 import json
-from dataclasses import asdict
+import os
+import sys
+import warnings
+import webbrowser
+from dataclasses import replace
 from pathlib import Path
 
 from .analysis import Summary, summarize
-from .inputs import InputError, parse_catalog, parse_library, read_json
-
-
-def _duration(minutes: int) -> str:
-    hours, rest = divmod(minutes, 60)
-    if not hours:
-        return f"{rest} min"
-    return f"{hours:,} h {rest} min" if rest else f"{hours:,} h"
-
-
-def _percent(ratio: float) -> str:
-    # Avoid rounding an incomplete catalog up to 100% or a partial match to 0%.
-    if 0 < ratio < 0.001:
-        return "<0.1%"
-    if 0.999 < ratio < 1:
-        return ">99.9%"
-    return f"{ratio * 100:.1f}".removesuffix(".0") + "%"
+from .display import date_utc, duration, percent, plain
+from .inputs import InputError, Library, parse_catalog, parse_library, read_json
+from .report import write_report
+from .steam import SteamError, fetch_library, parse_owned_games
 
 
 def _label(text: str, limit: int = 28) -> str:
-    clean = "".join(char if char.isprintable() else " " for char in text)
+    clean = plain(text)
     return clean if len(clean) <= limit else clean[:limit - 3] + "..."
 
 
 def render(summary: Summary) -> str:
     library = "Synthetic library" if summary.synthetic else "Library"
     catalog = "Synthetic catalog" if summary.catalog_synthetic else "Catalog"
-    known_time = _duration(summary.total_minutes)
-    if summary.unknown_titles and not (summary.zero_titles or summary.played_titles):
-        known_time = "Unavailable"
+    version = _label(summary.catalog_version) if summary.catalog_version else "unavailable"
     lines = [
         "PLAYSTYLE LAB   /   Library snapshot",
-        f"{library} ({_label(summary.source)})   |   {catalog} {_label(summary.catalog_version)}",
+        f"{library} ({_label(summary.source)})   |   {catalog} {version}",
         "",
-        f"Recorded time   {known_time}",
+        f"Recorded time   {duration(summary.total_minutes)}",
         f"Titles          {summary.total_titles} total   {summary.played_titles} played   "
         f"{summary.zero_titles} zero   {summary.unknown_titles} unknown",
     ]
+    if summary.played:
+        lines.extend(["", f"{'Most played':28} {'Time':>13} {'Share':>8}   Catalog"])
+        for game in summary.played[:5]:
+            lines.append(
+                f"{_label(game.title):28} {duration(game.minutes):>13} "
+                f"{percent(game.minutes / summary.total_minutes):>8}   {game.review or 'unavailable'}"
+            )
+    if any(g.last_played_at or g.minutes_2weeks is not None for g in summary.history):
+        lines.extend(["", f"{'Activity':28} {'Last UTC':>13} {'Last 2 weeks':>16}"])
+        activity = sorted(summary.history, key=lambda g: -(g.last_played_at or 0))
+        for game in activity[:5]:
+            recent = duration(game.minutes_2weeks) if game.minutes_2weeks is not None else "Unknown"
+            lines.append(f"{_label(game.title):28} {date_utc(game.last_played_at):>13} {recent:>16}")
+    if summary.recent_conflicts:
+        lines.append("Check the source. Some two-week totals exceed lifetime minutes.")
+
     if summary.time_coverage is None or summary.title_coverage is None:
-        reason = "Empty library" if not summary.total_titles else "No positive playtime recorded"
+        if not summary.total_titles:
+            reason = "Empty library"
+        elif not summary.played:
+            reason = "No positive playtime recorded"
+        else:
+            reason = "No applicable catalog"
         lines.extend(["", f"Catalog coverage: Unavailable. {reason}."])
         return "\n".join(lines)
 
     lines.extend([
         "",
-        f"{'Most played':28} {'Time':>13} {'Share':>8}   Catalog",
-    ])
-    for game in summary.played[:5]:
-        lines.append(
-            f"{_label(game.title):28} {_duration(game.minutes):>13} "
-            f"{_percent(game.minutes / summary.total_minutes):>8}   {game.review}"
-        )
-    lines.extend([
-        "",
         "CATALOG COVERAGE",
-        f"Known playtime  {_percent(summary.time_coverage):>6}   "
-        f"({_duration(summary.reviewed_minutes)} of {_duration(summary.total_minutes)})",
-        f"Played titles   {_percent(summary.title_coverage):>6}   "
+        f"Known playtime  {percent(summary.time_coverage):>6}   "
+        f"({duration(summary.reviewed_minutes)} of {duration(summary.total_minutes)})",
+        f"Played titles   {percent(summary.title_coverage):>6}   "
         f"({summary.reviewed_titles} of {summary.played_titles})",
         f"Review gaps     {summary.pending_titles} pending   {summary.unmatched_titles} unmatched",
     ])
@@ -72,35 +74,83 @@ def render(summary: Summary) -> str:
         projected = (summary.reviewed_minutes + gap.minutes) / summary.total_minutes
         lines.extend([
             "",
-            f"Largest gap     {_label(gap.title)} ({_duration(gap.minutes)})",
-            f"If reviewed     {_percent(projected)} of known playtime covered",
+            f"Largest gap     {_label(gap.title)} ({duration(gap.minutes)})",
+            f"If reviewed     {percent(projected)} of known playtime covered",
         ])
     return "\n".join(lines)
 
 
+def _personal_library() -> Library:
+    print(
+        "Request your own library only. Steam receives your profile lookup and Web API key.\n"
+        "Playstyle processes games and playtime in memory. HTML is saved only on request.\n"
+        "See docs/steam-import.md for privacy and limitations. Cancel with Ctrl+C.",
+        file=sys.stderr,
+    )
+    if not sys.stdin.isatty():
+        raise InputError("Use an interactive terminal for Steam import.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            profile = getpass.getpass("Your SteamID64 or profile URL (hidden): ")
+            key = os.environ.get("STEAM_WEB_API_KEY") or getpass.getpass("Steam Web API key (hidden): ")
+    except (getpass.GetPassWarning, EOFError, OSError):
+        raise InputError("Use an interactive terminal with hidden input for Steam import.") from None
+    return fetch_library(profile, key)
+
+
+def _load(args: argparse.Namespace) -> Summary:
+    if args.steam:
+        library = _personal_library()
+    elif args.steam_demo:
+        data = read_json(Path("examples/steam-owned-games.json"), "demo")
+        library = replace(parse_owned_games(data), synthetic=True)
+    else:
+        library = parse_library(read_json(args.library or Path("examples/library.json"), "library"))
+    path = args.catalog or (Path("examples/catalog.json") if library.synthetic else None)
+    catalog = parse_catalog(read_json(path, "catalog")) if path else None
+    return summarize(library, catalog)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="python -m playstyle",
-        description="Summarize playtime and catalog coverage offline. Defaults use the examples directory.",
+        prog="python -m playstyle", allow_abbrev=False,
+        description="Analyze a library locally. No arguments runs the offline example.",
     )
-    parser.add_argument(
-        "--library", type=Path, default=Path("examples/library.json"),
-        help="Library snapshot (default: %(default)s)",
-    )
-    parser.add_argument(
-        "--catalog", type=Path, default=Path("examples/catalog.json"),
-        help="Game catalog (default: %(default)s)",
-    )
-    parser.add_argument("--json", action="store_true", help="Print JSON including all played titles")
-    args = parser.parse_args()
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--library", type=Path, help="Local library JSON")
+    source.add_argument("--steam-demo", action="store_true", help="Parse an invented Steam response offline")
+    source.add_argument("--steam", action="store_true", help="Request your own Steam library via hidden prompts")
+    parser.add_argument("--catalog", type=Path, help="Local catalog JSON (example used only for synthetic data)")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true", help="Print JSON for every played game")
+    output.add_argument("--html", action="store_true", help="Save a local HTML file in reports/")
+    output.add_argument("--open", action="store_true", help="Save HTML and open it in the default browser")
+    if any(arg.startswith("--steam=") for arg in sys.argv[1:]):
+        parser.error("Use --steam alone. Enter your profile only at the hidden prompt.")
+    args, extras = parser.parse_known_args()
+    if extras:
+        parser.error("Unknown arguments. Use --help. Enter Steam details only at the hidden prompts.")
     try:
-        library = parse_library(read_json(args.library, "library"))
-        catalog = parse_catalog(read_json(args.catalog, "catalog"))
-    except InputError as exc:
+        summary = _load(args)
+        if args.html or args.open:
+            path = write_report(summary)
+            print(f"Saved {path}")
+            if args.open:
+                try:
+                    opened = webbrowser.open(path.resolve().as_uri())
+                except (webbrowser.Error, OSError):
+                    opened = False
+                if not opened:
+                    print("Open the saved file in your browser.", file=sys.stderr)
+        elif args.json:
+            print(json.dumps(summary.as_dict(), indent=2))
+        else:
+            print(render(summary))
+    except (InputError, SteamError) as exc:
         parser.error(str(exc))
-
-    result = summarize(library, catalog)
-    print(json.dumps(asdict(result), indent=2) if args.json else render(result))
+    except KeyboardInterrupt:
+        parser.exit(130, "Cancelled.\n")
 
 
 if __name__ == "__main__":

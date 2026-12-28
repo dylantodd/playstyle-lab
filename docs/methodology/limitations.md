@@ -2,7 +2,7 @@
 
 [Project overview](../../README.md) · Working limitations register
 
-Use this register when a new claim or source is proposed. Each row names a failure case and a check that would catch it. The checks below are planned, not completed.
+Use this register when a new claim or source is proposed. Each row names a failure case and a check that would catch it. Offline tests cover the parser, calculations and report. A live Steam comparison and the behavioral research remain open.
 
 ## Required for the first report
 
@@ -12,6 +12,8 @@ Use this register when a new claim or source is proposed. Each row names a failu
 | Unmapped games | Keep their minutes in totals and show the unmatched count. | The sample reports 1,000 hours, including the 50 hours with no catalog match. |
 | One game dominates | Report coverage by hours and by game count side by side. | The sample shows 85% and 50%. Neither value is labeled accuracy. |
 | Duplicate or invalid records | Reject duplicates, negative minutes and inconsistent types. | One repeated AppID cannot inflate total hours. No positive denominator produces no percentage. |
+| Last played and two-week totals | Record available dates in UTC and keep overlapping time windows separate. | Recent minutes never inflate lifetime hours. Missing lifetime minutes do not erase known recent activity. |
+| Example reviews applied to a personal library | Suppress the synthetic catalog. | The same title can have illustrative demo coverage and unavailable personal coverage. |
 | Idle time, shared use or a game left open | Describe recorded playtime. Allow later player corrections. | No claim about active attention, work ethic or individual session length appears in the report. |
 | Untrusted display text | Escape imported titles. Keep report assets local. | A title containing HTML renders as text. Opening a report offline makes no external request. |
 | Sensitive data in diagnostics | Keep the player's identity and key outside the snapshot. | Error paths, screenshots and test output contain no real account details, credentials or request URLs. |
