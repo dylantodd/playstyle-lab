@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Library snapshot · Playstyle Lab</title>
+<style>
+* { box-sizing:border-box }
+:root { --ink:#102f3b; --muted:#526b75; --teal:#117b71; --line:#dfe8e9; --paper:#f2f6f6 }
+body { margin:0; color:var(--ink); background:var(--paper); font:15px/1.5 'Segoe UI',system-ui,sans-serif; font-variant-numeric:tabular-nums }
+main { max-width:1112px; margin:auto; padding:0 28px }
+header, header div, .top, .tabs, footer { display:flex; align-items:center }
+header, footer, .top { justify-content:space-between; gap:16px }
+header { padding:25px 1px }
+header div { font-size:20px; font-weight:740; gap:10px; letter-spacing:-.65px }
+header b { font:600 12px/1.4 ui-monospace,monospace; color:var(--muted); letter-spacing:1px }
+header span { padding:5px 10px; margin-left:10px; border-radius:6px; color:#1d615e; background:#daede9; letter-spacing:0; font:600 13px 'Segoe UI',system-ui,sans-serif }
+h1, h2, h3, p, dl, dd { margin:0 }
+h2 { font-size:21px; letter-spacing:-.65px; line-height:1.25 }
+p, footer { color:var(--muted); font-size:14px }
+.hero { background:#0b2130; position:relative; overflow:hidden; color:#f4fbfa; padding:30px 38px 34px; isolation:isolate; border-radius:18px }
+.hero svg { position:absolute; height:100%; top:0; right:0; z-index:-1 }
+h1 { color:#9ae1d3; font-size:13px; text-transform:uppercase; letter-spacing:1.7px; font-weight:650 }
+.big { font-weight:650; font-size:clamp(36px,6vw,66px); line-height:1.2; letter-spacing:-.055em; margin:7px 0 23px; overflow-wrap:anywhere }
+dl { display:flex; gap:26px }
+dt { font-size:13px; color:#c5d9de }
+dd { font-size:23px; font-weight:610; line-height:1.22; margin-top:3px }
+.panel { padding:25px 30px; background:white; margin-top:20px; border:1px solid var(--line); border-radius:16px; box-shadow:0 2px 4px #1a495305 }
+.top { margin-bottom:17px }
+.tabs { border:1px solid var(--line); background:var(--paper); border-radius:10px; padding:3px; gap:3px; display:none }
+input { position:absolute; width:1px; height:1px; clip-path:inset(50%) }
+input ~ .top .tabs { display:flex }
+label { cursor:pointer; font-size:13px; font-weight:630; padding:7px 15px; color:var(--muted); border-radius:7px }
+#all:checked ~ .top [for=all], #recent:checked ~ .top [for=recent] { background:var(--ink); color:white }
+#all:focus-visible ~ .top [for=all], #recent:focus-visible ~ .top [for=recent] { outline:3px solid #2ea693 }
+.recent, #recent:checked ~ .lifetime { display:none }
+#recent:checked ~ .recent { display:block }
+.scroll { max-height:520px; overflow:auto }
+table { width:100%; border-collapse:collapse; text-align:left; font-size:15px; table-layout:fixed }
+td, th { padding:14px 8px 14px 0; vertical-align:middle; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+th { font-weight:610 }
+thead th, h3 { font-size:12px; font-weight:600; color:var(--muted) }
+thead th { background:white; padding-top:9px; position:sticky; top:0 }
+.amount, .last, .status { text-align:right; width:15%; padding-right:0 }
+.amount { width:14%; font-weight:600 }
+.last { color:var(--muted); width:18% }
+.bar { width:30%; padding-left:12px }
+.bar div, .meter { overflow:hidden; height:9px; border-radius:3px; background:#e9f0f0 }
+i { background:#219887; height:100%; display:block; border-radius:3px }
+tbody tr:hover { background:#f8fbfb }
+small { display:none }
+td.status { font-size:13px; font-weight:550 }
+.reviewed { color:#147568 }
+.pending { color:#945210 }
+.unmatched { color:var(--muted) }
+.panel p, details { margin-top:16px; font-size:13px }
+.meters { display:grid; grid-template-columns:1fr 1fr; gap:40px; margin:20px 0 24px }
+.meters strong { font-size:29px; letter-spacing:-1px; margin-right:12px }
+.meters span { color:var(--muted); font-size:14px }
+.meter { margin-top:5px }
+.meters div+div i { background:#5273a5 }
+details { border-top:1px solid var(--line); padding-top:14px }
+details p { max-width:78ch }
+summary { cursor:pointer; font-weight:600; color:var(--teal) }
+footer { padding:20px 0 28px; font-size:12px }
+@media(max-width:930px) {
+ .hero svg { right:-10% }
+ .hero:after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,#0b2130 15%,#0b213000 65%); z-index:-1 }
+ .bar { width:20% }
+ .last { width:21% }
+ .status { width:17% }
+}
+@media(max-width:690px) {
+ main { padding:0 14px }
+ header { padding:18px 0 }
+ header div { font-size:17px; gap:6px }
+ header b { font-size:0 }
+ header span { font-size:11px; margin:0 }
+ .hero { padding:22px 20px clamp(150px,34vw,210px) }
+ .hero svg { width:max(100%,415px); top:auto; bottom:0; right:0; height:auto }
+ .hero:after { background:linear-gradient(#0b2130 39%,transparent 72%) }
+ .big { font-size:43px; margin:4px 0 13px }
+ dl { gap:0; justify-content:space-between; max-width:345px }
+ dt { font-size:12px } dd { font-size:20px }
+ .top { align-items:start; flex-direction:column; gap:12px; margin-bottom:10px }
+ h2 { font-size:19px }
+ .panel { margin-top:14px; padding:19px 16px }
+ .tabs { width:100% } label { text-align:center; flex:1; padding:7px 2px }
+ table { font-size:13px }
+ thead th { font-size:11px }
+ .status { display:none }
+ small { display:block; font-size:11px; color:var(--muted); font-weight:500 }
+ .bar { width:14%; padding:0 6px }
+ .bar div { height:6px }
+ .amount { width:25% } .last { width:32%; font-size:11px }
+ .meters { grid-template-columns:1fr; gap:15px; margin:16px 0 }
+ footer { flex-wrap:wrap; gap:4px }
+}
+@media print {
+ .scroll { max-height:none; overflow:visible }
+ .tabs, input ~ .top .tabs { display:none }
+ .hero, .bar, .meter { print-color-adjust:exact; -webkit-print-color-adjust:exact }
+ tr, .hero { break-inside:avoid }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+    <rect width="30" height="30" rx="8" fill="#0b2937"/>
+    <path d="M6 22v-8h4v8zm7 0V9h4v13zm7-5V5h4v12z" fill="#83e3c7"/>
+    <path d="M20 19h4v4h-4z" fill="#ffce86"/>
+  </svg>Playstyle Lab</div>
+  <b>$source <span>$kind</span></b>
+</header>
+<section class="hero">
+  $illustration
+  <h1>Known playtime</h1>
+  <div class="big">$time</div>
+  <dl>
+    <div><dt>Total games</dt><dd>$total</dd></div>
+    <div><dt>Played</dt><dd>$played</dd></div>
+    <div><dt>Zero time</dt><dd>$zero</dd></div>
+    <div><dt>Unknown</dt><dd>$unknown</dd></div>
+  </dl>
+</section>
+<section class="panel">
+  $controls
+  <div class="top">
+    <h2>Play history</h2>
+    <div class="tabs"><label for="all">Lifetime</label><label for="recent">Last 2 weeks</label></div>
+  </div>
+  <div class="lifetime">$lifetime</div>
+  $recent
+  <p>$note</p>
+</section>
+<section class="panel">
+  <h2>Catalog coverage</h2>
+  $coverage
+  <details><summary>How to read this report</summary>
+    <p>The played count requires positive lifetime minutes. Each bar compares a game with the longest recorded time in the selected period. The two-week window overlaps lifetime play. Unknown means the field was unavailable. A last-played date and two time windows cannot establish a session count.</p>
+    <p>Coverage counts the games a catalog reviewer examined and the hours attached to those games. A review describes possible activities. Your reasons for playing and your performance at work remain open questions.</p>
+  </details>
+</section>
+<footer><span>Playstyle Lab · Library snapshot</span><span>Local file · No network requests</span></footer>
+</main>
+</body>
+</html>

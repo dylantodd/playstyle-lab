@@ -1,1 +1,1 @@
-"""Playstyle Lab. Offline library analysis, independent of any game platform."""
+"""Playstyle Lab. Local reports from platform-neutral game libraries."""
