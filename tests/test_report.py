@@ -141,6 +141,18 @@ class ImportCommandTests(unittest.TestCase):
             fetch.assert_not_called()
             prompt.assert_not_called()
 
+    def test_additional_utility_ids_only_apply_to_one_run(self):
+        out, err = self.run_command(
+            "--steam-demo", "--json", "--exclude-steam-app", "427520", "--exclude-steam-app", "323190"
+        )
+        data = json.loads(out)
+        self.assertEqual(err, "")
+        self.assertEqual(len(data["excluded_utilities"]), 2)
+        self.assertEqual(data["total_minutes"], 51_000)
+        self.assertEqual((data["time_coverage"], data["title_coverage"]), (1, 1))
+        original, _ = self.run_command("--steam-demo", "--json")
+        self.assertEqual(json.loads(original)["total_minutes"], 60_000)
+
     def test_hidden_profile_and_local_key_stay_out_of_output(self):
         for key_in_env in (True, False):
             env = {"STEAM_WEB_API_KEY": "test-secret"} if key_in_env else {}

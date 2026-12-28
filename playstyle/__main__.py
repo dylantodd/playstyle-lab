@@ -50,8 +50,15 @@ def render(summary: Summary) -> str:
     if summary.recent_conflicts:
         lines.append("Check the source. Some two-week totals exceed lifetime minutes.")
 
+    if summary.excluded_utilities:
+        lines.extend(["", "EXCLUDED UTILITIES   /   Runtime may overlap playtime"])
+        for app in summary.excluded_utilities:
+            lines.append(f"{_label(app.title):28} {duration(app.minutes):>13}")
+
     if summary.time_coverage is None or summary.title_coverage is None:
-        if not summary.total_titles:
+        if not summary.total_titles and summary.excluded_utilities:
+            reason = "Only utilities in this library"
+        elif not summary.total_titles:
             reason = "Empty library"
         elif not summary.played:
             reason = "No positive playtime recorded"
@@ -109,7 +116,13 @@ def _load(args: argparse.Namespace) -> Summary:
         library = parse_library(read_json(args.library or Path("examples/library.json"), "library"))
     path = args.catalog or (Path("examples/catalog.json") if library.synthetic else None)
     catalog = parse_catalog(read_json(path, "catalog")) if path else None
-    return summarize(library, catalog)
+    return summarize(library, catalog, exclude_steam_apps=frozenset(args.exclude_steam_app))
+
+
+def _steam_app_id(value: str) -> str:
+    if not (value.isascii() and value.isdecimal() and len(value) <= 10 and 0 < int(value) < 2**32):
+        raise argparse.ArgumentTypeError("Use the numeric AppID from the Steam store page.")
+    return str(int(value))
 
 
 def main() -> None:
@@ -122,6 +135,10 @@ def main() -> None:
     source.add_argument("--steam-demo", action="store_true", help="Parse an invented Steam response offline")
     source.add_argument("--steam", action="store_true", help="Request your own Steam library via hidden prompts")
     parser.add_argument("--catalog", type=Path, help="Local catalog JSON (example used only for synthetic data)")
+    parser.add_argument(
+        "--exclude-steam-app", type=_steam_app_id, action="append", default=[], metavar="APPID",
+        help="Treat an additional Steam AppID as a utility for this run. Repeat for more apps.",
+    )
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="Print JSON for every played game")
     output.add_argument("--html", action="store_true", help="Save a local HTML file in reports/")
