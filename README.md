@@ -37,6 +37,16 @@ Read the [import and privacy guide](docs/steam-import.md) first. When you have a
 | `--html` | Save a new self-contained HTML file in `reports/` |
 | `--open` | Save the file and open it in your browser |
 
+### When a utility shows up as a game
+
+Steam can record time for a companion app while a game runs. Playstyle lists [known utilities](docs/methodology/data-sources.md#steam-utilities) separately and leaves the game's own recorded minutes intact. Unknown apps stay in the totals.
+
+To exclude another tool for one run, replace `12345` with the number after `/app/` in its Steam store URL. Repeat the option for additional tools.
+
+```powershell
+py -m playstyle --steam --exclude-steam-app 12345 --open
+```
+
 ## Inspect the original example
 
 Run `py -m playstyle` or `python3 -m playstyle` for the original offline snapshot.
@@ -101,7 +111,8 @@ When routines work, you can turn the speed up to 3× and watch. You can also kee
 flowchart TD
     A[Sample or local JSON] --> B[Validate snapshot]
     C[Steam response or offline demo] --> B
-    B --> D[Analyze playtime and coverage]
+    B --> I[Separate known utilities]
+    I --> D[Analyze playtime and coverage]
     E[Versioned game catalog] --> D
     D --> F[Terminal summary]
     D --> G[JSON output]

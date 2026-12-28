@@ -2,7 +2,8 @@
 
 from dataclasses import asdict, dataclass
 
-from .inputs import Catalog, Library
+from .inputs import Catalog, Game, Library
+from .utilities import split_utilities
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ class Summary:
     title_coverage: float | None
     played: tuple[Activity, ...]
     other_activity: tuple[Activity, ...]
+    excluded_utilities: tuple[Game, ...]
     recent_conflicts: int
     played_before_and_within_2weeks: int
 
@@ -44,19 +46,22 @@ class Summary:
     def as_dict(self) -> dict:
         """Retain game IDs for internal joins only."""
         data = asdict(self)
-        for row in data["played"] + data["other_activity"]:
+        for row in data["played"] + data["other_activity"] + data["excluded_utilities"]:
             del row["game_id"]
         return data
 
 
-def summarize(library: Library, catalog: Catalog | None = None) -> Summary:
+def summarize(
+    library: Library, catalog: Catalog | None = None, *, exclude_steam_apps: frozenset[str] = frozenset()
+) -> Summary:
     """Use positive lifetime minutes once. Recent minutes overlap that total."""
     if catalog and catalog.synthetic and not library.synthetic:
         catalog = None
 
+    games, utilities = split_utilities(library, exclude_steam_apps)
     played, other = [], []
     unknown = zero = 0
-    for game in library.games:
+    for game in games:
         positive = game.minutes is not None and game.minutes > 0
         if not positive:
             if game.minutes is None:
@@ -82,7 +87,8 @@ def summarize(library: Library, catalog: Catalog | None = None) -> Summary:
         synthetic=library.synthetic,
         catalog_version=catalog.version if catalog else None,
         catalog_synthetic=catalog.synthetic if catalog else None,
-        total_titles=len(library.games),
+        total_titles=len(games),
+        excluded_utilities=utilities,
         played_titles=len(played),
         zero_titles=zero,
         unknown_titles=unknown,
@@ -100,6 +106,6 @@ def summarize(library: Library, catalog: Catalog | None = None) -> Summary:
         ),
         recent_conflicts=sum(
             g.minutes is not None and g.minutes_2weeks is not None and g.minutes_2weeks > g.minutes
-            for g in library.games
+            for g in games
         ),
     )

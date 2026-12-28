@@ -61,6 +61,13 @@ td.status { font-size:13px; font-weight:550 }
 .meter { margin-top:5px }
 .meters div+div i { background:#5273a5 }
 details { border-top:1px solid var(--line); padding-top:14px }
+.utilities { margin-top:19px; background:var(--paper); padding:14px 16px; border-radius:10px }
+.utilities h3 { color:var(--ink); font-size:14px }
+.utilities ul { list-style:none; padding:0; margin:6px 0 }
+.utilities li { display:flex; justify-content:space-between; gap:12px; font-size:14px }
+.utilities span { overflow-wrap:anywhere }
+.utilities strong { white-space:nowrap }
+.utilities p { margin:6px 0 0 }
 details p { max-width:78ch }
 summary { cursor:pointer; font-weight:600; color:var(--teal) }
 footer { padding:20px 0 28px; font-size:12px }
@@ -101,7 +108,15 @@ footer { padding:20px 0 28px; font-size:12px }
  .scroll { max-height:none; overflow:visible }
  .tabs, input ~ .top .tabs { display:none }
  .hero, .bar, .meter { print-color-adjust:exact; -webkit-print-color-adjust:exact }
- tr, .hero { break-inside:avoid }
+ main { padding:0 }
+ header { padding:10px 0 }
+ .panel { margin-top:12px; padding:15px 18px }
+ td, th { padding-top:8px; padding-bottom:8px }
+ .amount { width:20% }
+ .bar { width:20% }
+ .last { width:21% }
+ tr, .hero, .utilities, .panel:last-of-type { break-inside:avoid }
+ footer { display:none }
 }
 </style>
 </head>
@@ -135,6 +150,7 @@ footer { padding:20px 0 28px; font-size:12px }
   <div class="lifetime">$lifetime</div>
   $recent
   <p>$note</p>
+  $utilities
 </section>
 <section class="panel">
   <h2>Catalog coverage</h2>

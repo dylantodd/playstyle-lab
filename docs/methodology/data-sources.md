@@ -43,6 +43,12 @@ The two-week window overlaps lifetime minutes. When the two counters are compara
 
 Convert a supplied lifetime value in `playtime_forever` to `minutes` without rounding. Never invent a zero for a missing field. Report an explicitly confirmed empty library separately from unavailable data, invalid credentials, lookup failure and network errors. If Steam does not reveal why data is unavailable, say so.
 
+## Steam utilities
+
+Before ranking games or measuring coverage, [separate utilities](../../playstyle/utilities.py) by platform and AppID. The initial list covers [Borderless Gaming](https://store.steampowered.com/app/388080/), [Wallpaper Engine](https://store.steampowered.com/app/431960/), [Soundpad](https://store.steampowered.com/app/629520/) and [Lossless Scaling](https://store.steampowered.com/app/993090/). Use `--exclude-steam-app APPID` for additional tools during a run. Leave other records in place even if a title looks like a utility.
+
+The snapshot stays intact. Excluded utilities appear separately in the terminal, HTML and JSON (`excluded_utilities`). They contribute to neither game counts nor game activity. A utility and a game can run simultaneously, so subtracting the utility's duration from the game's own minutes would distort the result. The counters alone cannot establish how long the player was actively engaged.
+
 ## Catalog and coverage
 
 The report joins the snapshot to a catalog version using `(source, source_game_id)`. In this version, a catalog review means a human has checked the title's proposed activities against a dated source and documented what those activities can and cannot show. The [review guide](game-reviews.md) explains which evidence needs checking. Only `reviewed` records count toward coverage. Unmatched and pending games still count in the denominator.

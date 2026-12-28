@@ -51,6 +51,21 @@ def _history(summary: Summary, *, recent: bool) -> str:
     )
 
 
+def _utilities(summary: Summary) -> str:
+    if not summary.excluded_utilities:
+        return ""
+    rows = "".join(
+        f'<li><span>{_text(app.title)}</span><strong>{duration(app.minutes)}</strong></li>'
+        for app in summary.excluded_utilities
+    )
+    return (
+        '<aside class="utilities"><h3>Excluded utilities</h3>'
+        f'<ul>{rows}</ul>'
+        '<p>These lifetime totals may overlap with game time. Games keep their own recorded minutes, '
+        'including any time spent in the background.</p></aside>'
+    )
+
+
 def _coverage(summary: Summary) -> str:
     if summary.catalog_version is None:
         return ('<p>Coverage unavailable. This library has no applicable catalog. '
@@ -105,7 +120,7 @@ def render_html(summary: Summary) -> str:
         total=summary.total_titles, played=summary.played_titles,
         zero=summary.zero_titles, unknown=summary.unknown_titles,
         controls=controls, lifetime=_history(summary, recent=False), recent=extra,
-        note=note, coverage=_coverage(summary),
+        note=note, utilities=_utilities(summary), coverage=_coverage(summary),
     )
 
 
