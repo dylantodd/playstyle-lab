@@ -54,6 +54,20 @@ Allow more than one choice. The same player might enjoy both steady operation an
 
 **Limit.** Neither event supports a hiring decision. Retain the specific condition and leave professional ability unscored.
 
+## One question across games
+
+The HTML report tries one draft question about preparing for an attack. These are opportunities a game offers. They confer no catalog coverage. Source check on December 29, 2026, with no claim about a specific game build.
+
+| Steam AppID | Possible activity and source | Another reason to play |
+| --- | --- | --- |
+| 294100 | [RimWorld](https://store.steampowered.com/app/294100/RimWorld/) lets you prepare a colony for raids. | Follow an unfolding story. |
+| 251570 | [7 Days to Die](https://7daystodie.wiki.gg/wiki/Building_A_Fort) lets you fortify a base against a horde. | Explore with friends while someone else builds. |
+| 427520 | [Factorio](https://store.steampowered.com/app/427520/Factorio/) lets you protect a factory from attacks. | Optimize production and avoid combat. |
+
+Show the question only if at least two of the first three games by positive lifetime minutes match these Steam IDs. This keeps the prototype focused on prominent games. It can miss a recent favorite and a single long-running game can change which titles qualify. The comparison chart's temporary switch leaves this selection alone.
+
+The player can explore planning, monitoring, improvising or rejecting the premise. Each prompt offers a way to think about a work situation. The venue scenario is illustrative. No choice updates the catalog, saves a response or rates professional ability.
+
 ## What to validate next
 
 For the same pilot library, compare questions selected by lifetime hours with questions selected by recent activity. Ask which surfaced a meaningful choice the other missed. Record a rejection as useful feedback. Test any predictive claim separately using the [research plan](../research/hypotheses.md).

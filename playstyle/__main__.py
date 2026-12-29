@@ -58,6 +58,14 @@ def render(summary: Summary) -> str:
     if SOFTWARE_NOTE[summary.software_lookup]:
         lines.append(SOFTWARE_NOTE[summary.software_lookup])
 
+    if c := summary.concentration:
+        lines.extend([
+            "",
+            f"Top three       {percent(c.top_three_share)} of recorded time ({duration(c.top_three_minutes)})",
+            f"Without {_label(summary.played[0].title)}, games 2 and 3 account for "
+            f"{percent(c.next_two_share)} of the remaining {duration(c.remaining_minutes)}.",
+        ])
+
     if summary.time_coverage is None or summary.title_coverage is None:
         if not summary.total_titles and summary.excluded_utilities:
             reason = "Only excluded software in this library"

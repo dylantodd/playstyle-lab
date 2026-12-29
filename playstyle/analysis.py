@@ -17,6 +17,25 @@ class Activity:
 
 
 @dataclass(frozen=True)
+class Concentration:
+    top_three_minutes: int
+    top_three_share: float
+    remaining_minutes: int
+    next_two_minutes: int
+    next_two_share: float
+
+
+def _concentration(played: list[Activity], total: int) -> Concentration | None:
+    """Hold ranks two and three fixed when removing the first game's minutes."""
+    if len(played) < 4:
+        return None  # Without a fourth game both comparisons would be 100%.
+    first, second, third = (game.minutes for game in played[:3])
+    pair = second + third
+    remaining = total - first
+    return Concentration(first + pair, (first + pair) / total, remaining, pair, pair / remaining)
+
+
+@dataclass(frozen=True)
 class Summary:
     source: str
     synthetic: bool
@@ -37,6 +56,7 @@ class Summary:
     other_activity: tuple[Activity, ...]
     excluded_utilities: tuple[ExcludedApp, ...]
     software_lookup: str
+    concentration: Concentration | None
     recent_conflicts: int
     played_before_and_within_2weeks: int
 
@@ -92,6 +112,7 @@ def summarize(
         total_titles=len(games),
         excluded_utilities=utilities,
         software_lookup=software.status if library.source == "steam" else "offline",
+        concentration=_concentration(played, total),
         played_titles=len(played),
         zero_titles=zero,
         unknown_titles=unknown,

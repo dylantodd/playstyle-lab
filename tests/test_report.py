@@ -73,6 +73,31 @@ class HistoryTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
+    def test_concentration_is_local_and_escapes_every_game_label(self):
+        games = tuple(Game(str(i), f"<img>{i}", 5 - i) for i in range(4))
+        summary = summarize(Library("other", False, games))
+        html = render_html(summary)
+        self.assertIn("Set aside &lt;img&gt;0", html)
+        self.assertNotIn("<img>", html)
+        self.assertNotIn("<script", html)
+        self.assertIn("85.7%", html)
+        self.assertIn("77.8%", render(summary))
+        self.assertNotIn("Where your time goes", render_html(summarize(Library("other", False, games[:3]))))
+
+    def test_question_requires_multiple_matching_games_in_top_three(self):
+        games = (Game("294100", "Colony", 90), Game("251570", "Fort", 60),
+                 Game("1", "Puzzle", 50), Game("2", "Runner", 20))
+        question = "Which part would you replay?"
+        report = render_html(summarize(Library("steam", False, games)))
+        self.assertIn(question, report)
+        self.assertIn("Coverage unavailable", report)
+        self.assertNotIn(question, render_html(summarize(Library("other", False, games))))
+        self.assertNotIn(question, render_html(summarize(
+            Library("steam", False, games), exclude_steam_apps=frozenset({"251570"})
+        )))
+        lower = (Game("251570", "Fort", 5), games[0], *games[2:])
+        self.assertNotIn(question, render_html(summarize(Library("steam", False, lower))))
+
     def test_html_shows_distinct_rankings_and_explicit_zero_before_unknown(self):
         html = render_html(summarize(parse_owned_games(demo_response())))
         lifetime, recent = html.split('class="recent"')

@@ -57,6 +57,12 @@ Keep every other record. An app can be missing from the store, and genre tags ca
 
 The snapshot stays intact. Excluded utilities appear separately in the terminal, HTML and JSON (`excluded_utilities`). They contribute to neither game counts nor game activity. A utility and a game can run simultaneously, so subtracting the utility's duration from the game's own minutes would distort the result. The counters alone cannot establish how long the player was actively engaged.
 
+## Playtime concentration
+
+After exclusions, rank games by known positive lifetime minutes. Break ties by case-insensitive title, then exact title, then ID. With at least four games, report the first three games' combined share of recorded time. The second view removes the first game's minutes from both numerator and denominator. It keeps games two and three fixed. The JSON `concentration` object carries both ratios and their minute counts. It is `null` with fewer than four played games.
+
+This is a sensitivity check. It cannot estimate idle time, and the first title in a tie has no special significance. Recent play, catalog coverage and the rest of the report remain unchanged.
+
 ## Catalog and coverage
 
 The report joins the snapshot to a catalog version using `(source, source_game_id)`. In this version, a catalog review means a human has checked the title's proposed activities against a dated source and documented what those activities can and cannot show. The [review guide](game-reviews.md) explains which evidence needs checking. Only `reviewed` records count toward coverage. Unmatched and pending games still count in the denominator.
