@@ -30,7 +30,7 @@ Use the [public Web API host](https://partner.steamgames.com/doc/webapi_overview
 | Source | Planned use | Limit |
 | --- | --- | --- |
 | [GetOwnedGames](https://partner.steamgames.com/doc/webapi/IPlayerService#GetOwnedGames) | Request app information and played free games explicitly. Read the AppID, title and available lifetime minutes. | Visible records only. A hidden or ambiguous response cannot establish an empty library. |
-| [GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList) | Optional catalog lookup in later versions. | App identity alone cannot describe player behavior. Bulk downloading is unnecessary for the pilot. |
+| [GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList) | Request software only during live imports. Match by AppID locally. | Unlisted or misclassified apps can escape detection. |
 | [Store tags](https://partner.steamgames.com/doc/store/tags) | Candidate labels for a dated, attributed game catalog. | Tags overlap and change. A store feature, a genre and a player activity are separate fields. |
 | [Player achievements, game schemas and global rates](https://partner.steamgames.com/doc/webapi/ISteamUserStats) | Later evidence for individual accomplishments where available. | Global percentages lack player-level co-occurrence and comparable-hours groups. |
 | [O*NET database](https://www.onetcenter.org/database.html) | Later comparison to tasks and work activities, with source version and attribution. | A mapping is a hypothesis, subject to separate evaluation. |
@@ -45,9 +45,23 @@ Convert a supplied lifetime value in `playtime_forever` to `minutes` without rou
 
 ## Steam utilities
 
-Before ranking games or measuring coverage, [separate utilities](../../playstyle/utilities.py) by platform and AppID. The initial list covers [Borderless Gaming](https://store.steampowered.com/app/388080/), [Wallpaper Engine](https://store.steampowered.com/app/431960/), [Soundpad](https://store.steampowered.com/app/629520/) and [Lossless Scaling](https://store.steampowered.com/app/993090/). Use `--exclude-steam-app APPID` for additional tools during a run. Leave other records in place even if a title looks like a utility.
+For each nonempty live library, request `GetAppList` with `include_games=false` and `include_software=true`. Page in AppID order, up to eight pages of 10,000. Discard the whole index on malformed, out-of-order or failed pages, or if the response includes a known game used to detect an ignored filter. JSON reports `software_lookup` as `checked`, `unavailable` or `offline`.
+
+Before ranking games or measuring coverage, [separate software](../../playstyle/utilities.py) by platform and AppID. Each row records the first matching reason.
+
+1. `steam` matches the fetched software list.
+2. `built_in` covers [Borderless Gaming](https://store.steampowered.com/app/388080/), [Wallpaper Engine](https://store.steampowered.com/app/431960/), [Soundpad](https://store.steampowered.com/app/629520/) and [Lossless Scaling](https://store.steampowered.com/app/993090/), even offline.
+3. `manual` matches an additional `--exclude-steam-app APPID` for this run.
+
+Keep every other record. An app can be missing from the store, and genre tags can overlap.
 
 The snapshot stays intact. Excluded utilities appear separately in the terminal, HTML and JSON (`excluded_utilities`). They contribute to neither game counts nor game activity. A utility and a game can run simultaneously, so subtracting the utility's duration from the game's own minutes would distort the result. The counters alone cannot establish how long the player was actively engaged.
+
+## Playtime concentration
+
+After exclusions, rank games by known positive lifetime minutes. Break ties by case-insensitive title, then exact title, then ID. With at least four games, report the first three games' combined share of recorded time. The second view removes the first game's minutes from both numerator and denominator. It keeps games two and three fixed. The JSON `concentration` object carries both ratios and their minute counts. It is `null` with fewer than four played games.
+
+This is a sensitivity check. It cannot estimate idle time, and the first title in a tie has no special significance. Recent play, catalog coverage and the rest of the report remain unchanged.
 
 ## Catalog and coverage
 

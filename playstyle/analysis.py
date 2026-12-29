@@ -2,8 +2,8 @@
 
 from dataclasses import asdict, dataclass
 
-from .inputs import Catalog, Game, Library
-from .utilities import split_utilities
+from .inputs import Catalog, Library
+from .utilities import ExcludedApp, SoftwareIndex, split_utilities
 
 
 @dataclass(frozen=True)
@@ -14,6 +14,25 @@ class Activity:
     last_played_at: int | None
     minutes_2weeks: int | None
     review: str | None
+
+
+@dataclass(frozen=True)
+class Concentration:
+    top_three_minutes: int
+    top_three_share: float
+    remaining_minutes: int
+    next_two_minutes: int
+    next_two_share: float
+
+
+def _concentration(played: list[Activity], total: int) -> Concentration | None:
+    """Hold ranks two and three fixed when removing the first game's minutes."""
+    if len(played) < 4:
+        return None  # Without a fourth game both comparisons would be 100%.
+    first, second, third = (game.minutes for game in played[:3])
+    pair = second + third
+    remaining = total - first
+    return Concentration(first + pair, (first + pair) / total, remaining, pair, pair / remaining)
 
 
 @dataclass(frozen=True)
@@ -35,7 +54,9 @@ class Summary:
     title_coverage: float | None
     played: tuple[Activity, ...]
     other_activity: tuple[Activity, ...]
-    excluded_utilities: tuple[Game, ...]
+    excluded_utilities: tuple[ExcludedApp, ...]
+    software_lookup: str
+    concentration: Concentration | None
     recent_conflicts: int
     played_before_and_within_2weeks: int
 
@@ -52,13 +73,14 @@ class Summary:
 
 
 def summarize(
-    library: Library, catalog: Catalog | None = None, *, exclude_steam_apps: frozenset[str] = frozenset()
+    library: Library, catalog: Catalog | None = None, *, exclude_steam_apps: frozenset[str] = frozenset(),
+    software: SoftwareIndex = SoftwareIndex(),
 ) -> Summary:
     """Use positive lifetime minutes once. Recent minutes overlap that total."""
     if catalog and catalog.synthetic and not library.synthetic:
         catalog = None
 
-    games, utilities = split_utilities(library, exclude_steam_apps)
+    games, utilities = split_utilities(library, exclude_steam_apps, software)
     played, other = [], []
     unknown = zero = 0
     for game in games:
@@ -89,6 +111,8 @@ def summarize(
         catalog_synthetic=catalog.synthetic if catalog else None,
         total_titles=len(games),
         excluded_utilities=utilities,
+        software_lookup=software.status if library.source == "steam" else "offline",
+        concentration=_concentration(played, total),
         played_titles=len(played),
         zero_titles=zero,
         unknown_titles=unknown,

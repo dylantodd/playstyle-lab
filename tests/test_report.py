@@ -14,7 +14,8 @@ from playstyle.__main__ import main, render
 from playstyle.analysis import summarize
 from playstyle.inputs import Catalog, Game, InputError, Library, parse_library
 from playstyle.report import render_html, write_report
-from playstyle.steam import parse_owned_games
+from playstyle.steam import SteamError, parse_owned_games
+from playstyle.utilities import SoftwareIndex
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -72,6 +73,31 @@ class HistoryTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
+    def test_concentration_is_local_and_escapes_every_game_label(self):
+        games = tuple(Game(str(i), f"<img>{i}", 5 - i) for i in range(4))
+        summary = summarize(Library("other", False, games))
+        html = render_html(summary)
+        self.assertIn("Set aside &lt;img&gt;0", html)
+        self.assertNotIn("<img>", html)
+        self.assertNotIn("<script", html)
+        self.assertIn("85.7%", html)
+        self.assertIn("77.8%", render(summary))
+        self.assertNotIn("Where your time goes", render_html(summarize(Library("other", False, games[:3]))))
+
+    def test_question_requires_multiple_matching_games_in_top_three(self):
+        games = (Game("294100", "Colony", 90), Game("251570", "Fort", 60),
+                 Game("1", "Puzzle", 50), Game("2", "Runner", 20))
+        question = "Which part would you replay?"
+        report = render_html(summarize(Library("steam", False, games)))
+        self.assertIn(question, report)
+        self.assertIn("Coverage unavailable", report)
+        self.assertNotIn(question, render_html(summarize(Library("other", False, games))))
+        self.assertNotIn(question, render_html(summarize(
+            Library("steam", False, games), exclude_steam_apps=frozenset({"251570"})
+        )))
+        lower = (Game("251570", "Fort", 5), games[0], *games[2:])
+        self.assertNotIn(question, render_html(summarize(Library("steam", False, lower))))
+
     def test_html_shows_distinct_rankings_and_explicit_zero_before_unknown(self):
         html = render_html(summarize(parse_owned_games(demo_response())))
         lifetime, recent = html.split('class="recent"')
@@ -131,7 +157,8 @@ class ImportCommandTests(unittest.TestCase):
         return out.getvalue(), err.getvalue()
 
     def test_demo_needs_no_steam_or_interactive_input(self):
-        with patch("playstyle.__main__.fetch_library") as fetch, patch("getpass.getpass") as prompt:
+        with patch("playstyle.__main__.fetch_library") as fetch, patch("getpass.getpass") as prompt, \
+             patch("playstyle.__main__.fetch_software_ids") as store:
             out, err = self.run_command("--steam-demo", "--json")
             data = json.loads(out)
             self.assertTrue(data["synthetic"])
@@ -139,6 +166,7 @@ class ImportCommandTests(unittest.TestCase):
             self.assertEqual(data["played_before_and_within_2weeks"], 2)
             self.assertEqual(err, "")
             fetch.assert_not_called()
+            store.assert_not_called()
             prompt.assert_not_called()
 
     def test_additional_utility_ids_only_apply_to_one_run(self):
@@ -154,17 +182,38 @@ class ImportCommandTests(unittest.TestCase):
         self.assertEqual(json.loads(original)["total_minutes"], 60_000)
 
     def test_hidden_profile_and_local_key_stay_out_of_output(self):
+        library = Library("steam", False, (Game("1", "Game", 60), Game("999", "Studio", 90)))
         for key_in_env in (True, False):
             env = {"STEAM_WEB_API_KEY": "test-secret"} if key_in_env else {}
             with self.subTest(key_in_env=key_in_env), patch.dict(os.environ, env, clear=True), \
                  patch("sys.stdin.isatty", return_value=True), \
                  patch("getpass.getpass", side_effect=["test-user", "test-secret"]), \
-                 patch("playstyle.__main__.fetch_library", return_value=parse_owned_games(demo_response())) as fetch:
+                 patch("playstyle.__main__.fetch_library", return_value=library) as fetch, \
+                 patch("playstyle.__main__.fetch_software_ids", return_value=frozenset({"999"})) as store:
                 out, err = self.run_command("--steam", "--json")
                 fetch.assert_called_once_with("test-user", "test-secret")
+                store.assert_called_once_with("test-secret")
+                self.assertEqual(json.loads(out)["software_lookup"], "checked")
+                self.assertEqual(json.loads(out)["total_minutes"], 60)
+                self.assertEqual(json.loads(out)["excluded_utilities"][0]["reason"], "steam")
                 self.assertIsNone(json.loads(out)["time_coverage"])
                 self.assertNotIn("test-user", out + err)
                 self.assertNotIn("test-secret", out + err)
+
+    def test_store_failure_keeps_library_with_visible_fallback(self):
+        library = Library("steam", False, (Game("1", "City", 25), Game("388080", "Tool", 65)))
+        with patch("sys.stdin.isatty", return_value=True), patch("getpass.getpass", return_value="test"), \
+             patch("playstyle.__main__.fetch_library", return_value=library), \
+             patch("playstyle.__main__.fetch_software_ids", side_effect=SteamError("secret detail")):
+            out, err = self.run_command("--steam", "--json")
+            data = json.loads(out)
+            self.assertEqual(data["software_lookup"], "unavailable")
+            self.assertEqual(data["total_minutes"], 25)
+            self.assertEqual(data["excluded_utilities"][0]["reason"], "built_in")
+            self.assertNotIn("secret detail", out + err)
+        summary = summarize(library, software=SoftwareIndex("unavailable"))
+        for report in (render(summary), render_html(summary)):
+            self.assertIn("software lookup unavailable", report)
 
     def test_wrong_arguments_do_not_echo_a_profile(self):
         for args in (("--steam", "test-user"), ("--steam=test-user",), ("--key", "test-user")):

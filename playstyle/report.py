@@ -7,12 +7,86 @@ from string import Template
 from tempfile import NamedTemporaryFile
 
 from .analysis import Summary
-from .display import date_utc, duration, percent, plain
+from .display import EXCLUSION_LABEL, SOFTWARE_NOTE, date_utc, duration, percent, plain
 from .inputs import InputError
 
 
 def _text(value: str) -> str:
     return escape(plain(value))
+
+
+def _concentration(summary: Summary) -> str:
+    c = summary.concentration
+    if c is None:
+        return ""
+
+    def view(start: int, minutes: int, total: int, share: float) -> str:
+        parts = [(i, g.title, g.minutes) for i, g in enumerate(summary.played[:3]) if i >= start]
+        parts.append((3, "All other games", total - minutes))
+        bar = "".join(
+            f'<i class="part-{i}" style="width:{value / total * 100:.6f}%"></i>'
+            for i, _, value in parts
+        )
+        key = "".join(
+            f'<li><i class="part-{i}"></i>{_text(title)} <b>{escape(percent(value / total))}</b></li>'
+            for i, title, value in parts
+        )
+        caption = "Games 2 and 3" if start else "Top three games"
+        return (
+            f'<div class="mix-{start}"><div class="share"><strong>{escape(percent(share))}</strong>'
+            f'<span><b>{caption}</b><br>{duration(minutes)} of {duration(total)}</span></div>'
+            f'<div class="stack" aria-hidden="true">{bar}</div><ul>{key}</ul></div>'
+        )
+
+    return (
+        '<section class="panel mix"><input id="omit" type="checkbox" autocomplete="off">'
+        '<div class="top"><h2>Where your time goes</h2>'
+        f'<label for="omit">Set aside {_text(summary.played[0].title)}</label></div>'
+        + view(0, c.top_three_minutes, summary.total_minutes, c.top_three_share)
+        + view(1, c.next_two_minutes, c.remaining_minutes, c.next_two_share)
+        + '<p>This comparison uses recorded lifetime minutes. Changing it leaves the rest of the report intact.</p>'
+        '</section>'
+    )
+
+
+# One draft question. Evidence and limitations are in docs/methodology/game-reviews.md.
+_DEFENSE_SCENES = {
+    "294100": "defending a colony during a raid",
+    "251570": "holding a fort against a horde",
+    "427520": "protecting a factory from attacks",
+}
+
+
+def _question(summary: Summary) -> str:
+    if summary.source != "steam":
+        return ""
+    matches = [g for g in summary.played[:3] if g.game_id in _DEFENSE_SCENES]
+    if len(matches) < 2:
+        return ""
+    examples = "".join(
+        f'<li><b>{_text(g.title)}</b> · {_DEFENSE_SCENES[g.game_id]}</li>' for g in matches
+    )
+    return (
+        '<section class="panel question"><h2>Which part would you replay?</h2>'
+        '<p>These games in your top three let you prepare defenses and see how they hold up. '
+        'Did the same part appeal to you in each game?</p>'
+        f'<ul>{examples}</ul>'
+        '<p>Try a work example. Imagine a venue with three staff, two entrances and 300 people '
+        'arriving in 15 minutes. Open any choice below.</p>'
+        '<details><summary>Preparing before trouble hits</summary>'
+        '<p>Sketch a plan to keep the line moving. Where would you put each person? '
+        'Would you enjoy refining the plan after the first rush?</p></details>'
+        '<details><summary>Watching the plan work</summary>'
+        '<p>Imagine the doors have opened. Pick one signal that tells you the crew can manage '
+        'on their own and a threshold for stepping in.</p></details>'
+        '<details><summary>Improvising when the plan fails</summary>'
+        '<p>One entrance closes and a bus arrives early. You have 60 seconds to reassign three staff. '
+        'Would you want another round with a different surprise?</p></details>'
+        '<details><summary>It depends, or none of these</summary>'
+        '<p>Think of a moment you enjoyed in each game. What did you choose to do once you were safe? '
+        'The answers can be completely different.</p></details>'
+        '<p>Hours select the examples. Only you know what you did. Playstyle saves no answers.</p></section>'
+    )
 
 
 def _history(summary: Summary, *, recent: bool) -> str:
@@ -52,17 +126,20 @@ def _history(summary: Summary, *, recent: bool) -> str:
 
 
 def _utilities(summary: Summary) -> str:
+    note = SOFTWARE_NOTE[summary.software_lookup]
+    status = f"<p>{note}</p>" if note else ""
     if not summary.excluded_utilities:
-        return ""
+        return status
     rows = "".join(
-        f'<li><span>{_text(app.title)}</span><strong>{duration(app.minutes)}</strong></li>'
+        f'<li><span>{_text(app.title)} <em>{EXCLUSION_LABEL[app.reason]}</em></span>'
+        f'<strong>{duration(app.minutes)}</strong></li>'
         for app in summary.excluded_utilities
     )
     return (
-        '<aside class="utilities"><h3>Excluded utilities</h3>'
+        '<aside class="utilities"><h3>Excluded software</h3>'
         f'<ul>{rows}</ul>'
         '<p>These lifetime totals may overlap with game time. Games keep their own recorded minutes, '
-        'including any time spent in the background.</p></aside>'
+        f'including any time spent in the background.</p>{status}</aside>'
     )
 
 
@@ -117,6 +194,7 @@ def render_html(summary: Summary) -> str:
         source=_text(summary.source.upper()),
         kind="Synthetic data" if summary.synthetic else "Personal library",
         time=duration(summary.total_minutes),
+        concentration=_concentration(summary), question=_question(summary),
         total=summary.total_titles, played=summary.played_titles,
         zero=summary.zero_titles, unknown=summary.unknown_titles,
         controls=controls, lifetime=_history(summary, recent=False), recent=extra,

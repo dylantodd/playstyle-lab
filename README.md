@@ -2,9 +2,9 @@
 
 **Can the games we keep coming back to help us find work we would choose to do again?**
 
-Playstyle Lab turns a game library into a local report. Compare long-term favorites with recent play, see where information is missing and check how much of the library a game catalog covers.
+Playstyle Lab turns a game library into a local report. See where your hours went, set aside your most-played game to compare the rest, and try a work scenario drawn from activities that several games offer.
 
-**Developer preview · v0.1.0.dev2** · The offline demo works without a key. The optional Steam importer has been tested with simulated responses. A live comparison is pending.
+**Developer preview · v0.1.0.dev2** · The offline demo works without a key. The Steam importer can generate a personal report. A live comparison of the new software lookup with the Steam client is pending.
 
 ## Open a report
 
@@ -24,7 +24,11 @@ python3 -m playstyle --steam-demo --open
 
 Switch from **Lifetime** to **Last 2 weeks**. In the [invented Steam response](examples/steam-owned-games.json), RimWorld leads on lifetime hours while 7 Days to Die leads on recent minutes. A missing value stays unknown. The two-week totals overlap lifetime hours.
 
-![Demo report with a moonlit colony, ranked playtimes and two catalog coverage measures](docs/images/steam-demo.png)
+Try **Set aside RimWorld**. The three leading games account for 95% of 1,000 recorded hours. Set the first game aside and the other two account for 350 of the remaining 400 hours (87.5%). The toggle affects this chart alone. With fewer than four played games the chart stays hidden.
+
+Under **Which part would you replay?**, open a choice to explore a venue staffing problem. This [first experimental question](docs/methodology/game-reviews.md#one-question-across-games) appears when at least two of the leading three games have a matching example. Answers stay unscored and Playstyle saves nothing you select.
+
+![Earlier demo showing a moonlit colony, ranked playtimes and two catalog coverage measures](docs/images/steam-demo.png)
 
 ## Use your own library
 
@@ -39,7 +43,7 @@ Read the [import and privacy guide](docs/steam-import.md) first. When you have a
 
 ### When a utility shows up as a game
 
-Steam can record time for a companion app while a game runs. Playstyle lists [known utilities](docs/methodology/data-sources.md#steam-utilities) separately and leaves the game's own recorded minutes intact. Unknown apps stay in the totals.
+Steam can record time for a companion app while a game runs. Live imports automatically check [Steam's software list](docs/methodology/data-sources.md#steam-utilities) by AppID. The report explains each exclusion and leaves the game's own recorded minutes intact. Unrecognized apps stay in the totals. Offline reports use a short built-in list, as do live imports when the lookup fails.
 
 To exclude another tool for one run, replace `12345` with the number after `/app/` in its Steam store URL. Repeat the option for additional tools.
 
@@ -65,6 +69,9 @@ RimWorld                             600 h      60%   reviewed
 7 Days to Die                        250 h      25%   reviewed
 Factorio                             100 h      10%   pending
 Sample game                           50 h       5%   unmatched
+
+Top three       95% of recorded time (950 h)
+Without RimWorld, games 2 and 3 account for 87.5% of the remaining 400 h.
 
 CATALOG COVERAGE
 Known playtime     85%   (850 h of 1,000 h)

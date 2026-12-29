@@ -67,3 +67,26 @@ class CoverageTests(unittest.TestCase):
         second = summarize(Library("steam", True, games[::-1]), self.catalog)
         self.assertEqual(first, second)
         self.assertEqual(first.played[0].title, "alpha")
+
+
+class ConcentrationTests(unittest.TestCase):
+    def test_both_views_use_filtered_positive_lifetime_minutes(self):
+        games = (Game("388080", "Overlay", 900), Game("1", "A", 60),
+                 Game("2", "B", 20), Game("3", "C", 12), Game("4", "D", 8),
+                 Game("5", "E", None, minutes_2weeks=90), Game("6", "F", 0))
+        summary = summarize(Library("steam", False, games))
+        data = summary.as_dict()["concentration"]
+        self.assertEqual(data, {
+            "top_three_minutes": 92, "top_three_share": 0.92, "remaining_minutes": 40,
+            "next_two_minutes": 32, "next_two_share": 0.8,
+        })
+        self.assertEqual(summary.total_minutes, 100)
+        self.assertIsNone(summary.time_coverage)
+
+    def test_sparse_or_tied_libraries(self):
+        games = tuple(Game(str(i), f"Game {i}", 1) for i in range(4))
+        for size in range(4):
+            self.assertIsNone(summarize(Library("steam", True, games[:size])).concentration)
+        result = summarize(Library("steam", True, games[::-1]))
+        self.assertEqual(result.concentration.next_two_share, 2 / 3)
+        self.assertEqual(result.played[0].title, "Game 0")

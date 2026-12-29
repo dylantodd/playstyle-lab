@@ -2,6 +2,13 @@
 
 from datetime import datetime, timezone
 
+EXCLUSION_LABEL = {"steam": "Steam software", "built_in": "Built-in list", "manual": "Manual exclusion"}
+SOFTWARE_NOTE = {
+    "checked": "Checked the Steam software list. Unrecognized apps stay in the game totals.",
+    "unavailable": "Steam software lookup unavailable. Only built-in and manual exclusions apply.",
+    "offline": "",
+}
+
 
 def duration(minutes: int | None) -> str:
     if minutes is None:
