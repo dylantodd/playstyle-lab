@@ -7,9 +7,26 @@ from playstyle.__main__ import render
 from playstyle.analysis import summarize
 from playstyle.inputs import Catalog, Game, Library
 from playstyle.report import render_html
+from playstyle.utilities import SoftwareIndex
 
 
 class UtilityTests(unittest.TestCase):
+    def test_store_matches_are_scoped_to_steam_and_explained(self):
+        apps = (Game("7820101", "Studio", 100), Game("1", "Puzzle", 50),
+                Game("2", "Other tool", 30), Game("388080", "Overlay", 25))
+        index = SoftwareIndex("checked", frozenset({"7820101", "388080", "7777777"}))
+        summary = summarize(Library("steam", False, apps), software=index, exclude_steam_apps=frozenset({"2"}))
+        self.assertEqual(summary.total_minutes, 50)
+        self.assertEqual([app.reason for app in summary.excluded_utilities], ["steam", "manual", "steam"])
+        for report in (render(summary), render_html(summary)):
+            self.assertIn("Steam software", report)
+            self.assertIn("Manual exclusion", report)
+        for private_id in ("7820101", "7777777"):
+            self.assertNotIn(private_id, json.dumps(summary.as_dict()))
+        other = summarize(Library("other", True, apps), software=index)
+        self.assertEqual(other.total_minutes, 205)
+        self.assertEqual(other.software_lookup, "offline")
+
     def test_only_game_minutes_and_titles_enter_coverage(self):
         games = (
             Game("388080", "Renamed tool", 720, minutes_2weeks=33),

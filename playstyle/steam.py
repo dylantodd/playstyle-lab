@@ -10,6 +10,8 @@ from .inputs import InputError, Library, parse_library, unique_fields
 
 _HOST = "api.steampowered.com"
 _MAX_BYTES = 16 * 1024 * 1024
+_SOFTWARE_PAGE_SIZE = 10_000
+_MAX_SOFTWARE_PAGES = 8
 _PROFILE_ERROR = "Enter a 17-digit SteamID64 or a Steam Community /profiles/ or /id/ URL."
 
 
@@ -113,11 +115,54 @@ def parse_owned_games(payload: dict) -> Library:
         raise SteamError("Steam returned invalid or duplicate game data.") from None
 
 
-def fetch_library(profile: str, key: str) -> Library:
-    """Request only the visible games, including free games the player has played."""
+def _validated_key(key: str) -> str:
     key = key.strip() if isinstance(key, str) else ""
     if not key or not key.isascii() or not key.isprintable() or " " in key:
         raise SteamError("Supply a valid Steam Web API key.")
+    return key
+
+
+def fetch_software_ids(key: str) -> frozenset[str]:
+    """Request the software-only store index without a SteamID or player library."""
+    key = _validated_key(key)
+    params = {
+        "include_games": False, "include_software": True, "include_dlc": False,
+        "include_videos": False, "include_hardware": False, "max_results": _SOFTWARE_PAGE_SIZE,
+    }
+    ids = set()
+    cursor = 0
+    for _ in range(_MAX_SOFTWARE_PAGES):
+        payload = _request("IStoreService/GetAppList", key, input_json=json.dumps(params))
+        page = payload.get("response")
+        apps = page.get("apps") if isinstance(page, dict) else None
+        if not isinstance(apps, list) or not 0 < len(apps) <= _SOFTWARE_PAGE_SIZE:
+            raise SteamError("Steam returned an invalid software list.")
+        for app in apps:
+            app_id = app.get("appid") if isinstance(app, dict) else None
+            if type(app_id) is not int or not cursor < app_id < 2**32:
+                raise SteamError("Steam returned an invalid software AppID or page order.")
+            # GetAppList defaults to games. Reject a feed containing Counter-Strike
+            # or Dota 2 if the endpoint has ignored the software-only filter.
+            if app_id in (10, 570):
+                raise SteamError("Steam included games in the software list.")
+            ids.add(str(app_id))
+            cursor = app_id
+
+        more = page.get("more_results", len(apps) == _SOFTWARE_PAGE_SIZE)
+        if type(more) is not bool:
+            raise SteamError("Steam returned an invalid software continuation flag.")
+        if not more:
+            return frozenset(ids)
+        last = page.get("last_appid", cursor)
+        if type(last) is not int or last != cursor:
+            raise SteamError("Steam returned an inconsistent software cursor.")
+        params["last_appid"] = cursor
+    raise SteamError("Steam software list exceeded the page limit.")
+
+
+def fetch_library(profile: str, key: str) -> Library:
+    """Request only the visible games, including free games the player has played."""
+    key = _validated_key(key)
     steam_id = _resolve(profile, key)
     params = {
         "steamid": steam_id,

@@ -11,10 +11,11 @@ from dataclasses import replace
 from pathlib import Path
 
 from .analysis import Summary, summarize
-from .display import date_utc, duration, percent, plain
+from .display import EXCLUSION_LABEL, SOFTWARE_NOTE, date_utc, duration, percent, plain
 from .inputs import InputError, Library, parse_catalog, parse_library, read_json
 from .report import write_report
-from .steam import SteamError, fetch_library, parse_owned_games
+from .steam import SteamError, fetch_library, fetch_software_ids, parse_owned_games
+from .utilities import SoftwareIndex
 
 
 def _label(text: str, limit: int = 28) -> str:
@@ -51,13 +52,15 @@ def render(summary: Summary) -> str:
         lines.append("Check the source. Some two-week totals exceed lifetime minutes.")
 
     if summary.excluded_utilities:
-        lines.extend(["", "EXCLUDED UTILITIES   /   Runtime may overlap playtime"])
+        lines.extend(["", "EXCLUDED SOFTWARE   /   Runtime may overlap playtime"])
         for app in summary.excluded_utilities:
-            lines.append(f"{_label(app.title):28} {duration(app.minutes):>13}")
+            lines.append(f"{_label(app.title):28} {duration(app.minutes):>13}   {EXCLUSION_LABEL[app.reason]}")
+    if SOFTWARE_NOTE[summary.software_lookup]:
+        lines.append(SOFTWARE_NOTE[summary.software_lookup])
 
     if summary.time_coverage is None or summary.title_coverage is None:
         if not summary.total_titles and summary.excluded_utilities:
-            reason = "Only utilities in this library"
+            reason = "Only excluded software in this library"
         elif not summary.total_titles:
             reason = "Empty library"
         elif not summary.played:
@@ -87,10 +90,10 @@ def render(summary: Summary) -> str:
     return "\n".join(lines)
 
 
-def _personal_library() -> Library:
+def _personal_library() -> tuple[Library, SoftwareIndex]:
     print(
         "Request your own library only. Steam receives your profile lookup and Web API key.\n"
-        "Playstyle processes games and playtime in memory. HTML is saved only on request.\n"
+        "Playstyle also requests Steam's software list and matches apps in memory.\n"
         "See docs/steam-import.md for privacy and limitations. Cancel with Ctrl+C.",
         file=sys.stderr,
     )
@@ -103,12 +106,21 @@ def _personal_library() -> Library:
             key = os.environ.get("STEAM_WEB_API_KEY") or getpass.getpass("Steam Web API key (hidden): ")
     except (getpass.GetPassWarning, EOFError, OSError):
         raise InputError("Use an interactive terminal with hidden input for Steam import.") from None
-    return fetch_library(profile, key)
+    library = fetch_library(profile, key)
+    if not library.games:
+        return library, SoftwareIndex()
+    try:
+        software = SoftwareIndex("checked", fetch_software_ids(key))
+    except SteamError:
+        # A failed store lookup must never discard a valid library or use a partial list.
+        software = SoftwareIndex("unavailable")
+    return library, software
 
 
 def _load(args: argparse.Namespace) -> Summary:
+    software = SoftwareIndex()
     if args.steam:
-        library = _personal_library()
+        library, software = _personal_library()
     elif args.steam_demo:
         data = read_json(Path("examples/steam-owned-games.json"), "demo")
         library = replace(parse_owned_games(data), synthetic=True)
@@ -116,7 +128,7 @@ def _load(args: argparse.Namespace) -> Summary:
         library = parse_library(read_json(args.library or Path("examples/library.json"), "library"))
     path = args.catalog or (Path("examples/catalog.json") if library.synthetic else None)
     catalog = parse_catalog(read_json(path, "catalog")) if path else None
-    return summarize(library, catalog, exclude_steam_apps=frozenset(args.exclude_steam_app))
+    return summarize(library, catalog, exclude_steam_apps=frozenset(args.exclude_steam_app), software=software)
 
 
 def _steam_app_id(value: str) -> str:

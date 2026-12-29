@@ -4,7 +4,7 @@
 
 Playstyle Lab turns a game library into a local report. Compare long-term favorites with recent play, see where information is missing and check how much of the library a game catalog covers.
 
-**Developer preview · v0.1.0.dev2** · The offline demo works without a key. The optional Steam importer has been tested with simulated responses. A live comparison is pending.
+**Developer preview · v0.1.0.dev2** · The offline demo works without a key. The Steam importer can generate a personal report. A live comparison of the new software lookup with the Steam client is pending.
 
 ## Open a report
 
@@ -39,7 +39,7 @@ Read the [import and privacy guide](docs/steam-import.md) first. When you have a
 
 ### When a utility shows up as a game
 
-Steam can record time for a companion app while a game runs. Playstyle lists [known utilities](docs/methodology/data-sources.md#steam-utilities) separately and leaves the game's own recorded minutes intact. Unknown apps stay in the totals.
+Steam can record time for a companion app while a game runs. Live imports automatically check [Steam's software list](docs/methodology/data-sources.md#steam-utilities) by AppID. The report explains each exclusion and leaves the game's own recorded minutes intact. Unrecognized apps stay in the totals. Offline reports use a short built-in list, as do live imports when the lookup fails.
 
 To exclude another tool for one run, replace `12345` with the number after `/app/` in its Steam store URL. Repeat the option for additional tools.
 

@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
-from playstyle.steam import SteamError, fetch_library, parse_owned_games
+from playstyle.steam import SteamError, fetch_library, fetch_software_ids, parse_owned_games
 
 PLAYER = "9" * 17
 KEY = "fictional-key"
@@ -119,7 +119,57 @@ class SteamRequestTests(unittest.TestCase):
         for key in (None, "", " ", "bad\nkey"):
             with self.assertRaises(SteamError):
                 fetch_library(PLAYER, key)
+            with self.assertRaises(SteamError):
+                fetch_software_ids(key)
         self.https.assert_not_called()
+
+    def test_software_catalog_uses_only_store_filters_and_continuation(self):
+        self.connection.getresponse.side_effect = [
+            reply({"response": {"apps": [{"appid": 12}, {"appid": 23}],
+                                "more_results": True, "last_appid": 23}}),
+            reply({"response": {"apps": [{"appid": 45, "name": PLAYER}], "more_results": True}}),
+            reply({"response": {"apps": [{"appid": 90}]}}),
+        ]
+        self.assertEqual(fetch_software_ids(KEY), frozenset({"12", "23", "45", "90"}))
+        self.assertEqual(self.connection.request.call_count, 3)
+        for request, cursor in zip(self.connection.request.call_args_list, (None, 23, 45)):
+            path = urlsplit(request.args[1])
+            self.assertEqual(path.path, "/IStoreService/GetAppList/v1/")
+            self.assertEqual(request.kwargs["headers"], {"x-webapi-key": KEY})
+            self.assertNotIn(KEY, path.query)
+            self.assertNotIn(PLAYER, path.query)
+            expected = {
+                "include_software": True, "include_games": False, "include_dlc": False,
+                "include_videos": False, "include_hardware": False, "max_results": 10_000,
+            }
+            if cursor:
+                expected["last_appid"] = cursor
+            self.assertEqual(json.loads(parse_qs(path.query)["input_json"][0]), expected)
+
+    def test_invalid_software_feed_rejects_the_whole_list(self):
+        invalid = [None, {}, {"apps": []}, {"apps": "bad"}, {"apps": [None]},
+                   {"apps": [{"appid": 2}, {"appid": 1}]},
+                   {"apps": [{"appid": 2}], "more_results": 1},
+                   {"apps": [{"appid": 2}], "more_results": True, "last_appid": 5}]
+        invalid.extend({"apps": [{"appid": v}]} for v in (None, True, 0, -1, "1", 2**32, 10, 570))
+        for page in invalid:
+            self.connection.getresponse.return_value = reply({"response": page})
+            with self.subTest(page=page), self.assertRaises(SteamError):
+                fetch_software_ids(KEY)
+
+    def test_failed_or_repeated_software_page_discards_prior_ids(self):
+        first = {"response": {"apps": [{"appid": 123}], "more_results": True}}
+        for second in (reply(first), reply({}, 429), reply({"response": {}})):
+            self.connection.getresponse.side_effect = [reply(first), second]
+            with self.assertRaises(SteamError):
+                fetch_software_ids(KEY)
+
+    def test_full_software_page_without_flag_obeys_request_budget(self):
+        self.connection.getresponse.return_value = reply({"response": {"apps": [{"appid": 123}]}})
+        with patch("playstyle.steam._MAX_SOFTWARE_PAGES", 1), patch("playstyle.steam._SOFTWARE_PAGE_SIZE", 1):
+            with self.assertRaisesRegex(SteamError, "page limit"):
+                fetch_software_ids(KEY)
+        self.connection.request.assert_called_once()
 
     def test_http_errors_are_sanitized_and_redirects_are_not_followed(self):
         for status, message in ((401, "authentication"), (403, "denied"), (429, "limiting"),

@@ -7,7 +7,7 @@ from string import Template
 from tempfile import NamedTemporaryFile
 
 from .analysis import Summary
-from .display import date_utc, duration, percent, plain
+from .display import EXCLUSION_LABEL, SOFTWARE_NOTE, date_utc, duration, percent, plain
 from .inputs import InputError
 
 
@@ -52,17 +52,20 @@ def _history(summary: Summary, *, recent: bool) -> str:
 
 
 def _utilities(summary: Summary) -> str:
+    note = SOFTWARE_NOTE[summary.software_lookup]
+    status = f"<p>{note}</p>" if note else ""
     if not summary.excluded_utilities:
-        return ""
+        return status
     rows = "".join(
-        f'<li><span>{_text(app.title)}</span><strong>{duration(app.minutes)}</strong></li>'
+        f'<li><span>{_text(app.title)} <em>{EXCLUSION_LABEL[app.reason]}</em></span>'
+        f'<strong>{duration(app.minutes)}</strong></li>'
         for app in summary.excluded_utilities
     )
     return (
-        '<aside class="utilities"><h3>Excluded utilities</h3>'
+        '<aside class="utilities"><h3>Excluded software</h3>'
         f'<ul>{rows}</ul>'
         '<p>These lifetime totals may overlap with game time. Games keep their own recorded minutes, '
-        'including any time spent in the background.</p></aside>'
+        f'including any time spent in the background.</p>{status}</aside>'
     )
 
 

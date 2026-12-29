@@ -19,6 +19,8 @@ Keep credentials and profile details out of command arguments, source files, iss
 
 Use this prototype for your own requested import. The importer sends your key in an HTTPS header to the public Steam Web API host. A custom URL requires a lookup of its profile slug before the library request. Steam receives the numeric ID when Playstyle requests games, including played free games. Steam determines which records are visible. Public visibility alone does not authorize someone else's import.
 
+For a nonempty library, Playstyle also requests the store's public software list with the same key. That request contains store filters and a pagination cursor when needed. It sends no profile ID, owned titles or playtime. Playstyle compares IDs locally and discards the list after the run. A failed store request leaves the library usable with a visible fallback notice.
+
 Playstyle processes responses in memory on the computer where you run it. The analysis uses game IDs, titles, recorded minutes and optional activity dates. There is no Playstyle server, logging service, account database, tracking script or research upload. The importer cannot verify account ownership. This is a personal, local prototype.
 
 By default, Playstyle prints to your terminal. With `--json`, output can also contain dates and titles. Your terminal, redirection settings and other software may retain output. With `--html` or `--open`, you choose to store a new, unencrypted HTML file in the local `reports/` folder in the country where you run the program. The file remains until you delete it. It contains play history and can be identifying. Keep it in a private location. Avoid synced or shared folders if you want a local-only copy. Browsers may retain file history. Opening the report requires no external assets.
@@ -36,7 +38,8 @@ Run the demo first. When a key is available, compare your own report with the St
 | Unknown time | The response omitted that value. An explicit zero is displayed separately. |
 | Lookup failed | Check the full profile URL or use your numeric ID. |
 | Authentication or access failure | Check the key and its permissions. A denial may have multiple causes. |
-| Network failure or rate limit | Wait and retry later. No partial report is produced. |
+| Library request fails | Wait and retry later. No partial library is analyzed. |
+| Software lookup unavailable | The report uses the built-in list and manual exclusions. Compare excluded apps with Steam's Software view. |
 
 ## Data limitations
 
