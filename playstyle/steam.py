@@ -19,10 +19,10 @@ class SteamError(Exception):
     """A displayable import failure without account details or request data."""
 
 
-def _request(method: str, key: str, **params: str) -> dict:
+def _request(method: str, key: str, *, version: int = 1, **params: str) -> dict:
     # Build the request from a fixed host and method. Never follow redirects or
     # put credentials in the query string, even for the vanity lookup.
-    path = f"/{method}/v1/?" + urlencode({"format": "json", **params})
+    path = f"/{method}/v{version}/?" + urlencode({"format": "json", **params})
     try:
         with closing(HTTPSConnection(_HOST, timeout=15)) as connection:
             connection.request("GET", path, headers={"x-webapi-key": key})
@@ -120,6 +120,31 @@ def _validated_key(key: str) -> str:
     if not key or not key.isascii() or not key.isprintable() or " " in key:
         raise SteamError("Supply a valid Steam Web API key.")
     return key
+
+
+def fetch_achievement_descriptions(app_id: str, key: str) -> tuple[str, ...]:
+    """Read only explicitly public achievement objectives for one game."""
+    if (not isinstance(app_id, str) or not re.fullmatch(r"[1-9][0-9]{0,9}", app_id)
+            or int(app_id) >= 2**32):
+        raise SteamError("Supply a numeric Steam AppID.")
+    data = _request("ISteamUserStats/GetSchemaForGame", _validated_key(key),
+                    version=2, appid=app_id, l="english")
+    game = data.get("game")
+    stats = game.get("availableGameStats", {}) if isinstance(game, dict) else None
+    achievements = stats.get("achievements", []) if isinstance(stats, dict) else None
+    if not isinstance(achievements, list):
+        raise SteamError("Steam returned an invalid achievement schema.")
+
+    descriptions = []
+    for row in achievements:
+        if not isinstance(row, dict) or row.get("hidden") != 0:
+            continue
+        text = row.get("description")
+        if isinstance(text, str) and 0 < len(text) <= 240:
+            text = " ".join(text.split())
+            if text and text.isprintable():
+                descriptions.append(text)
+    return tuple(descriptions)
 
 
 def fetch_software_ids(key: str) -> frozenset[str]:

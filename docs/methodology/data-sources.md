@@ -6,7 +6,7 @@ The first deliverable is a local report built from a player-requested import or 
 
 ## What crosses the boundary
 
-A platform adapter handles identity, access, requests and response parsing. Its only successful output for the analysis layer is a library snapshot. The catalog is a second, independently versioned input. Neither input requires an account identifier.
+A platform adapter handles identity, access, requests and response parsing. The main request produces a library snapshot. Store software IDs and public achievement descriptions are separate inputs. The activity catalog and any review catalog have independent versions. Neither input requires an account identifier.
 
 | Snapshot field | Meaning |
 | --- | --- |
@@ -32,7 +32,7 @@ Use the [public Web API host](https://partner.steamgames.com/doc/webapi_overview
 | [GetOwnedGames](https://partner.steamgames.com/doc/webapi/IPlayerService#GetOwnedGames) | Request app information and played free games explicitly. Read the AppID, title and available lifetime minutes. | Visible records only. A hidden or ambiguous response cannot establish an empty library. |
 | [GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList) | Request software only during live imports. Match by AppID locally. | Unlisted or misclassified apps can escape detection. |
 | [Store tags](https://partner.steamgames.com/doc/store/tags) | Candidate labels for a dated, attributed game catalog. | Tags overlap and change. A store feature, a genre and a player activity are separate fields. |
-| [Player achievements, game schemas and global rates](https://partner.steamgames.com/doc/webapi/ISteamUserStats) | Later evidence for individual accomplishments where available. | Global percentages lack player-level co-occurrence and comparable-hours groups. |
+| [GetSchemaForGame](https://partner.steamgames.com/doc/webapi/ISteamUserStats#GetSchemaForGame) | Optional drafts from public English objectives for up to three games. | A published objective reveals no player unlocks or preferences. |
 | [O*NET database](https://www.onetcenter.org/database.html) | Later comparison to tasks and work activities, with source version and attribution. | A mapping is a hypothesis, subject to separate evaluation. |
 
 The importer uses the [key header](https://partner.steamgames.com/doc/webapi_overview/auth) over HTTPS. Both the live path and the invented response use the same parser. An explicit count is required. Reject mismatches, redirects and duplicate records. Verify the response fields against one authorized import before freezing the parser.
@@ -61,7 +61,13 @@ The snapshot stays intact. Excluded utilities appear separately in the terminal,
 
 After exclusions, rank games by known positive lifetime minutes. Break ties by case-insensitive title, then exact title, then ID. With at least four games, report the first three games' combined share of recorded time. The second view removes the first game's minutes from both numerator and denominator. It keeps games two and three fixed. The JSON `concentration` object carries both ratios and their minute counts. It is `null` with fewer than four played games.
 
-This is a sensitivity check. It cannot estimate idle time, and the first title in a tie has no special significance. Recent play, catalog coverage and the rest of the report remain unchanged.
+This is a sensitivity check. It cannot estimate idle time, and the first title in a tie has no special significance. The switch also recomputes the shared activities and their mapping coverage. Recent play, independent review coverage and the saved history remain unchanged.
+
+## Game activities
+
+The JSON `activities` field contains the [activity catalog](game-reviews.md#activity-catalog) version, the full view, a comparison without the leader when available and up to three unmapped games. Each view reports the played and mapped game counts and minute totals. A pattern contains a question and concrete examples with ranks in the full library. Unmapped games stay in coverage denominators. No Steam history with positive lifetime minutes means no activity analysis.
+
+Gap status is `not_requested` by default. Optional discovery distinguishes `unavailable`, `no_objectives`, `no_match` and `draft`. Each draft pairs an activity code with one public objective. The tool never treats a draft as a catalog entry.
 
 ## Catalog and coverage
 

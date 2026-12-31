@@ -10,11 +10,13 @@ import webbrowser
 from dataclasses import replace
 from pathlib import Path
 
+from .activities import QUESTIONS
 from .analysis import Summary, summarize
+from .discovery import suggest
 from .display import EXCLUSION_LABEL, SOFTWARE_NOTE, date_utc, duration, percent, plain
 from .inputs import InputError, Library, parse_catalog, parse_library, read_json
 from .report import write_report
-from .steam import SteamError, fetch_library, fetch_software_ids, parse_owned_games
+from .steam import SteamError, fetch_achievement_descriptions, fetch_library, fetch_software_ids, parse_owned_games
 from .utilities import SoftwareIndex
 
 
@@ -66,6 +68,25 @@ def render(summary: Summary) -> str:
             f"{percent(c.next_two_share)} of the remaining {duration(c.remaining_minutes)}.",
         ])
 
+    if report := summary.activities:
+        view = report.full
+        lines.extend([
+            "", f"GAME ACTIVITIES   /   {report.version}",
+            f"Mapped {view.mapped} of {view.played} games "
+            f"({percent(view.mapped_minutes / view.minutes)} of recorded time).",
+        ])
+        for group in view.patterns:
+            lines.append(f"{group.label:24} {len(group.examples)} games")
+        if not view.patterns:
+            lines.append("No activity has examples in two played games yet.")
+        for gap in report.gaps:
+            lines.append(f"Unmapped   {_label(gap.title)} ({duration(gap.minutes)})" +
+                         (f"   {gap.status.replace('_', ' ')}" if gap.status != "not_requested" else ""))
+            for code, evidence in gap.suggestions:
+                lines.append(f"  Draft   {QUESTIONS[code][0]}   {_label(evidence, 240)}")
+        if not summary.catalog_version:
+            return "\n".join(lines)
+
     if summary.time_coverage is None or summary.title_coverage is None:
         if not summary.total_titles and summary.excluded_utilities:
             reason = "Only excluded software in this library"
@@ -98,7 +119,25 @@ def render(summary: Summary) -> str:
     return "\n".join(lines)
 
 
-def _personal_library() -> tuple[Library, SoftwareIndex]:
+def _with_suggestions(summary: Summary, key: str) -> Summary:
+    """Only request public game definitions for the three largest gaps."""
+    report = summary.activities
+    if not report:
+        return summary
+    results = []
+    for gap in report.gaps:
+        try:
+            objectives = fetch_achievement_descriptions(summary.played[gap.rank - 1].game_id, key)
+        except SteamError:
+            results.append(replace(gap, status="unavailable"))
+            continue
+        leads = suggest(objectives)
+        status = "draft" if leads else ("no_match" if objectives else "no_objectives")
+        results.append(replace(gap, status=status, suggestions=tuple(leads.items())))
+    return replace(summary, activities=replace(report, gaps=tuple(results)))
+
+
+def _personal_summary(args: argparse.Namespace) -> Summary:
     print(
         "Request your own library only. Steam receives your profile lookup and Web API key.\n"
         "Playstyle also requests Steam's software list and matches apps in memory.\n"
@@ -107,6 +146,9 @@ def _personal_library() -> tuple[Library, SoftwareIndex]:
     )
     if not sys.stdin.isatty():
         raise InputError("Use an interactive terminal for Steam import.")
+    if args.suggest_activities:
+        print("Activity suggestions request public objectives for up to three unmapped AppIDs from Steam.",
+              file=sys.stderr)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
@@ -115,28 +157,33 @@ def _personal_library() -> tuple[Library, SoftwareIndex]:
     except (getpass.GetPassWarning, EOFError, OSError):
         raise InputError("Use an interactive terminal with hidden input for Steam import.") from None
     library = fetch_library(profile, key)
-    if not library.games:
-        return library, SoftwareIndex()
-    try:
-        software = SoftwareIndex("checked", fetch_software_ids(key))
-    except SteamError:
-        # A failed store lookup must never discard a valid library or use a partial list.
-        software = SoftwareIndex("unavailable")
-    return library, software
+    software = SoftwareIndex()
+    if library.games:
+        try:
+            software = SoftwareIndex("checked", fetch_software_ids(key))
+        except SteamError:
+            software = SoftwareIndex("unavailable")
+    summary = _analyze(library, args, software)
+    return _with_suggestions(summary, key) if args.suggest_activities else summary
+
+
+def _analyze(library: Library, args: argparse.Namespace, software: SoftwareIndex) -> Summary:
+    path = args.catalog or (Path("examples/catalog.json") if library.synthetic else None)
+    catalog = parse_catalog(read_json(path, "catalog")) if path else None
+    return summarize(library, catalog, exclude_steam_apps=frozenset(args.exclude_steam_app), software=software)
 
 
 def _load(args: argparse.Namespace) -> Summary:
-    software = SoftwareIndex()
     if args.steam:
-        library, software = _personal_library()
-    elif args.steam_demo:
+        return _personal_summary(args)
+    if args.suggest_activities:
+        raise InputError("--suggest-activities requires --steam. Offline reports never request game data.")
+    if args.steam_demo:
         data = read_json(Path("examples/steam-owned-games.json"), "demo")
         library = replace(parse_owned_games(data), synthetic=True)
     else:
         library = parse_library(read_json(args.library or Path("examples/library.json"), "library"))
-    path = args.catalog or (Path("examples/catalog.json") if library.synthetic else None)
-    catalog = parse_catalog(read_json(path, "catalog")) if path else None
-    return summarize(library, catalog, exclude_steam_apps=frozenset(args.exclude_steam_app), software=software)
+    return _analyze(library, args, SoftwareIndex())
 
 
 def _steam_app_id(value: str) -> str:
@@ -154,6 +201,8 @@ def main() -> None:
     source.add_argument("--library", type=Path, help="Local library JSON")
     source.add_argument("--steam-demo", action="store_true", help="Parse an invented Steam response offline")
     source.add_argument("--steam", action="store_true", help="Request your own Steam library via hidden prompts")
+    parser.add_argument("--suggest-activities", action="store_true",
+                        help="With --steam, check public achievement objectives for up to three unmapped games")
     parser.add_argument("--catalog", type=Path, help="Local catalog JSON (example used only for synthetic data)")
     parser.add_argument(
         "--exclude-steam-app", type=_steam_app_id, action="append", default=[], metavar="APPID",

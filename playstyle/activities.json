@@ -1,0 +1,159 @@
+{
+  "version": "2026.12.1",
+  "checked_on": "2026-12-30",
+  "source": "steam",
+  "games": {
+    "4700": {
+      "title": "Total War: MEDIEVAL II – Definitive Edition",
+      "sources": [
+        "https://store.steampowered.com/app/4700/",
+        "https://www.feralinteractive.com/en/manuals/medieval2/latest/steam/"
+      ],
+      "examples": {
+        "layout": "Connect settlements with better roads to increase trade income.",
+        "delegate": "Send merchants to secure resources and diplomats to negotiate.",
+        "fortify": "Upgrade a castle’s walls before an enemy siege."
+      },
+      "alternative": "Command cavalry in a real-time field battle."
+    },
+    "8930": {
+      "title": "Sid Meier's Civilization V",
+      "sources": [
+        "https://store.steampowered.com/app/8930/",
+        "https://store.steampowered.com/manual/8930"
+      ],
+      "examples": {
+        "layout": "Choose which tiles around a city become farms or mines.",
+        "delegate": "Reassign citizens to tiles that produce more income.",
+        "provision": "Increase a growing city’s food supply by improving farmland."
+      },
+      "alternative": "Negotiate with rival leaders."
+    },
+    "251570": {
+      "title": "7 Days to Die",
+      "sources": [
+        "https://7daystodie.wiki.gg/wiki/Building_A_Fort",
+        "https://7daystodie.wiki.gg/wiki/Motion_Sensor"
+      ],
+      "examples": {
+        "layout": "Plan space inside the fort for a garden and storage.",
+        "provision": "Fill supply chests with rations before a siege.",
+        "fortify": "Reinforce the fort’s entrances with walls and spikes.",
+        "automate": "Wire a motion sensor to activate a trap when zombies approach."
+      },
+      "alternative": "Fight the horde alongside friends."
+    },
+    "262060": {
+      "title": "Darkest Dungeon",
+      "sources": [
+        "https://store.steampowered.com/app/262060/",
+        "https://steamcommunity.com/sharedfiles/filedetails/?id=690456105"
+      ],
+      "examples": {
+        "delegate": "Give a hero in the back ranks the healing role.",
+        "recover": "Rest stressed heroes at the abbey between expeditions."
+      },
+      "alternative": "Experiment with combinations of attacks in turn-based battles."
+    },
+    "289070": {
+      "title": "Sid Meier’s Civilization VI",
+      "sources": [
+        "https://store.steampowered.com/app/289070/"
+      ],
+      "examples": {
+        "layout": "Reserve separate hexes for a city’s districts and wonders."
+      },
+      "alternative": "Compete for the allegiance of nearby city-states."
+    },
+    "294100": {
+      "title": "RimWorld",
+      "sources": [
+        "https://store.steampowered.com/app/294100/",
+        "https://rimworldwiki.com/wiki/Bill",
+        "https://rimworldwiki.com/wiki/Work",
+        "https://rimworldwiki.com/wiki/Defense_tactics"
+      ],
+      "examples": {
+        "layout": "Place a shelf beside a workbench to shorten hauling trips.",
+        "delegate": "Set each colonist’s work priorities according to their skills.",
+        "provision": "Choose how many prepared meals to keep in reserve.",
+        "fortify": "Build walls and barricades to protect the colony from raids.",
+        "automate": "Set cooking to resume when meal stocks fall below a threshold.",
+        "recover": "Treat colonists wounded during a raid on the settlement."
+      },
+      "alternative": "Follow the changing relationships between colonists."
+    },
+    "322330": {
+      "title": "Don't Starve Together",
+      "sources": [
+        "https://store.steampowered.com/app/322330/"
+      ],
+      "examples": {
+        "layout": "Choose where to place farm plots and camp structures.",
+        "provision": "Sow seeds and tend crops to feed fellow survivors."
+      },
+      "alternative": "Explore caves with friends."
+    },
+    "323190": {
+      "title": "Frostpunk",
+      "sources": [
+        "https://store.epicgames.com/en-US/p/frostpunk",
+        "https://steamcommunity.com/sharedfiles/filedetails/?id=1589396324"
+      ],
+      "examples": {
+        "layout": "Arrange tents within the generator’s heated inner ring.",
+        "provision": "Increase coal production as the generator’s fuel needs rise.",
+        "automate": "Assign an automaton to keep production running without a crew."
+      },
+      "alternative": "Decide which laws a desperate community should adopt."
+    },
+    "427520": {
+      "title": "Factorio",
+      "sources": [
+        "https://store.steampowered.com/app/427520/"
+      ],
+      "examples": {
+        "layout": "Route transport belts between mining sites and factory buildings.",
+        "provision": "Mine ore to supply a growing production line.",
+        "fortify": "Prepare defenses around the factory before local creatures attack.",
+        "automate": "Set up mechanical arms to transfer items between belts and machines."
+      },
+      "alternative": "Design a custom scenario in the map editor."
+    },
+    "466560": {
+      "title": "Northgard: Definitive Edition",
+      "sources": [
+        "https://store.steampowered.com/app/466560/"
+      ],
+      "examples": {
+        "delegate": "Assign clan members to jobs as the settlement grows.",
+        "provision": "Build up reserves to carry the clan through winter."
+      },
+      "alternative": "Pursue victory through fame or trade."
+    },
+    "1017900": {
+      "title": "Age of Empires: Definitive Edition",
+      "sources": [
+        "https://store.steampowered.com/app/1017900/",
+        "https://www.ageofempires.com/news/tips-tricks-play-aoe-de/"
+      ],
+      "examples": {
+        "delegate": "Send one of the starting villagers to scout the map.",
+        "provision": "Build a market to unlock farms for food production.",
+        "fortify": "Research walls at the granary to defend the settlement."
+      },
+      "alternative": "Lead an early attack before a rival can advance."
+    },
+    "2399830": {
+      "title": "ARK: Survival Ascended",
+      "sources": [
+        "https://store.steampowered.com/app/2399830/ARK_Survival_Ascended/"
+      ],
+      "examples": {
+        "layout": "Choose where to expand the settlement with new structures.",
+        "provision": "Grow crops and monitor food and water supplies."
+      },
+      "alternative": "Tame and breed dinosaurs."
+    }
+  }
+}

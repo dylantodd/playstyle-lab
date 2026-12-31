@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass
 
+from .activities import ActivityReport, analyze
 from .inputs import Catalog, Library
 from .utilities import ExcludedApp, SoftwareIndex, split_utilities
 
@@ -57,6 +58,7 @@ class Summary:
     excluded_utilities: tuple[ExcludedApp, ...]
     software_lookup: str
     concentration: Concentration | None
+    activities: ActivityReport | None
     recent_conflicts: int
     played_before_and_within_2weeks: int
 
@@ -113,6 +115,7 @@ def summarize(
         excluded_utilities=utilities,
         software_lookup=software.status if library.source == "steam" else "offline",
         concentration=_concentration(played, total),
+        activities=analyze(library.source, tuple(played)),
         played_titles=len(played),
         zero_titles=zero,
         unknown_titles=unknown,
