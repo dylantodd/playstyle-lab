@@ -59,10 +59,10 @@ td.status { font-size:13px; font-weight:550 }
 .mix label { display:flex; align-items:center; gap:8px; padding:6px 0; overflow-wrap:anywhere }
 .mix label::before { content:""; flex:none; width:30px; height:18px; border-radius:10px;
  background:radial-gradient(circle at 9px, white 5.5px, transparent 6.5px), #688089 }
-#omit:checked ~ .top label::before { background:radial-gradient(circle at 21px,white 5.5px,transparent 6.5px), var(--teal) }
-#omit:focus-visible ~ .top label { outline:3px solid var(--teal); outline-offset:2px }
-.mix-1, #omit:checked ~ .mix-0 { display:none }
-#omit:checked ~ .mix-1 { display:block }
+#omit:checked ~ .mix .top label::before { background:radial-gradient(circle at 21px,white 5.5px,transparent 6.5px), var(--teal) }
+#omit:focus-visible ~ .mix .top label { outline:3px solid var(--teal); outline-offset:2px }
+.mix-1, #omit:checked ~ .mix .mix-0 { display:none }
+#omit:checked ~ .mix .mix-1 { display:block }
 .share { display:flex; gap:16px; align-items:center; color:var(--muted); font-size:13px }
 .share b, .mix b { color:var(--ink) }
 .share strong { font-size:38px; line-height:1.2; letter-spacing:-1.5px; color:var(--teal) }
@@ -73,6 +73,32 @@ td.status { font-size:13px; font-weight:550 }
 .mix li { font-size:13px; color:var(--muted); overflow-wrap:anywhere }
 .mix li i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px }
 .mix li b { margin-left:4px }
+.patterns-1, #omit:checked ~ .patterns .patterns-0 { display:none }
+#omit:checked ~ .patterns .patterns-1 { display:block }
+.pattern-head { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; justify-content:space-between }
+.pattern-head span { color:#1d615e; background:#e8f5f1; font-size:13px; font-weight:600; padding:5px 9px; border-radius:6px }
+.patterns p { margin:8px 0 12px }
+.patterns .sensitivity { color:#824708; background:#fff5e3; padding:8px 12px; border-radius:6px }
+.patterns .activity { margin:0; padding:0; border-color:#e5edee }
+.activity summary { display:grid; grid-template-columns:14px minmax(155px,1fr) 2fr 74px; gap:13px; align-items:center;
+ font-size:14px; color:var(--ink); list-style:none; padding:12px 0 }
+.activity summary::-webkit-details-marker { display:none }
+.activity summary::before { content:"+"; color:var(--teal); font-size:18px; line-height:1 }
+.activity[open] summary::before { content:"−" }
+.activity summary:hover, .activity[open] summary { color:var(--teal) }
+.activity summary b { font-weight:550; font-size:13px; text-align:right }
+.blocks { display:flex; background:#eef3f5; border-radius:4px; overflow:hidden; height:12px }
+.blocks i { border-radius:0; height:100%; border-right:2px solid white }
+.activity ul, .gaps ul { list-style:none; padding:0; margin:0 0 12px; overflow-wrap:anywhere }
+.activity li { padding:6px 10px; background:#f3f7f7 }
+.activity li+li { margin-top:2px }
+.activity li b { margin-right:6px }
+.activity p:first-of-type { color:var(--ink); font-weight:600 }
+.gaps { margin-top:16px; overflow-wrap:anywhere }
+.gaps h3 { font-size:14px; color:var(--ink) }
+.gaps p { margin:6px 0 }
+.gaps li { font-size:13px; margin-top:6px }
+.gaps code { color:var(--teal) }
 .question ul { padding-left:19px; font-size:14px; overflow-wrap:anywhere }
 .question p { margin-top:10px }
 .question summary { font-size:14px }
@@ -129,6 +155,10 @@ footer { padding:20px 0 28px; font-size:12px }
  .mix .top { gap:4px }
  .mix ul { display:grid; grid-template-columns:1fr }
  .mix li b { float:right }
+ .activity summary { grid-template-columns:13px 1fr auto; gap:7px 8px }
+ .blocks { grid-row:2; grid-column:2 / 4; height:8px }
+ .activity summary b { grid-row:1; grid-column:3 }
+ .pattern-head span { font-size:12px }
  .share { gap:10px }
  .share strong { font-size:31px }
  footer { flex-wrap:wrap; gap:4px }
@@ -161,6 +191,9 @@ footer { padding:20px 0 28px; font-size:12px }
  .mix-0, .mix-1 { display:block !important }
  .mix-1 { margin-top:15px }
  .mix-1 .share b::after { content:" (first game set aside)" }
+ .patterns { print-color-adjust:exact; -webkit-print-color-adjust:exact }
+ .activity, .pattern-head { break-inside:avoid }
+ .patterns .activity summary { padding:5px 0 }
  .mix ul { display:flex; gap:2px 15px }
  .stack { margin:7px 0 }
  .share strong { font-size:26px }
@@ -189,7 +222,10 @@ footer { padding:20px 0 28px; font-size:12px }
     <div><dt>Unknown</dt><dd>$unknown</dd></div>
   </dl>
 </section>
+<div class="comparison">
 $concentration
+$patterns
+</div>
 <section class="panel">
   $controls
   <div class="top">
@@ -204,7 +240,10 @@ $concentration
 $question
 <section class="panel">
   <h2>Catalog coverage</h2>
+  $gaps
+  <details$show_reviews><summary>Review status</summary>
   $coverage
+  </details>
   <details><summary>How to read this report</summary>
     <p>The played count requires positive lifetime minutes. Each bar compares a game with the longest recorded time in the selected period. The two-week window overlaps lifetime play. Unknown means the field was unavailable. A last-played date and two time windows cannot establish a session count.</p>
     <p>Coverage counts the games a catalog reviewer examined and the hours attached to those games. A review describes possible activities. Your reasons for playing and your performance at work remain open questions.</p>

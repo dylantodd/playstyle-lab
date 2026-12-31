@@ -4,7 +4,7 @@
 
 Playstyle Lab turns a game library into a local report. See where your hours went, set aside your most-played game to compare the rest, and try a work scenario drawn from activities that several games offer.
 
-**Developer preview · v0.1.0.dev2** · The offline demo works without a key. The Steam importer can generate a personal report. A live comparison of the new software lookup with the Steam client is pending.
+**Developer preview · v0.1.0.dev3** · The offline demo works without a key. The Steam importer can generate a personal report. The software list and optional achievement suggestions still need live verification.
 
 ## Open a report
 
@@ -24,7 +24,9 @@ python3 -m playstyle --steam-demo --open
 
 Switch from **Lifetime** to **Last 2 weeks**. In the [invented Steam response](examples/steam-owned-games.json), RimWorld leads on lifetime hours while 7 Days to Die leads on recent minutes. A missing value stays unknown. The two-week totals overlap lifetime hours.
 
-Try **Set aside RimWorld**. The three leading games account for 95% of 1,000 recorded hours. Set the first game aside and the other two account for 350 of the remaining 400 hours (87.5%). The toggle affects this chart alone. With fewer than four played games the chart stays hidden.
+Try **Set aside RimWorld**. The three leading games account for 95% of 1,000 recorded hours. Set the first game aside and the other two account for 350 of the remaining 400 hours (87.5%). The toggle also recalculates **Shared activities**. With fewer than four played games the concentration chart stays hidden.
+
+Open **Automate routine work** under **Shared activities**. Compare a cooking threshold, a motion sensor and a factory arm. Three different games offer ways to set up a task that runs on its own. Only the player can say which choices they made or enjoyed.
 
 Under **Which part would you replay?**, open a choice to explore a venue staffing problem. This [first experimental question](docs/methodology/game-reviews.md#one-question-across-games) appears when at least two of the leading three games have a matching example. Answers stay unscored and Playstyle saves nothing you select.
 
@@ -40,6 +42,18 @@ Read the [import and privacy guide](docs/steam-import.md) first. When you have a
 | `--json` | Structured analysis on standard output |
 | `--html` | Save a new self-contained HTML file in `reports/` |
 | `--open` | Save the file and open it in your browser |
+
+### Find activities in more games
+
+The [starter catalog](playstyle/activities.json) contains 35 examples across 12 Steam games. Each activity needs at least two played games to appear. Games count once per activity, however long they ran. A game can support multiple activities. The report also shows what fraction of games and recorded minutes the catalog covers.
+
+For optional help with the three largest gaps, run this command.
+
+```powershell
+py -m playstyle --steam --suggest-activities --open
+```
+
+This asks Steam for public achievement descriptions by AppID. Short English rules look for actions such as building defenses or assigning workers. Suggestions appear as drafts under **Catalog coverage**. They never affect the analysis. No player unlocks, AI service or paid API are required. See [how evidence is handled](docs/methodology/game-reviews.md#activity-catalog).
 
 ### When a utility shows up as a game
 
@@ -73,6 +87,14 @@ Sample game                           50 h       5%   unmatched
 Top three       95% of recorded time (950 h)
 Without RimWorld, games 2 and 3 account for 87.5% of the remaining 400 h.
 
+GAME ACTIVITIES   /   2026.12.1
+Mapped 3 of 4 games (95% of recorded time).
+Automate routine work    3 games
+Manage supplies          3 games
+Plan infrastructure      3 games
+Prepare defenses         3 games
+Unmapped   Sample game (50 h)
+
 CATALOG COVERAGE
 Known playtime     85%   (850 h of 1,000 h)
 Played titles      50%   (2 of 4)
@@ -82,7 +104,7 @@ Largest gap     Factorio (100 h)
 If reviewed     95% of known playtime covered
 ```
 
-**Why two percentages?** Reviewing two of four played titles covers half the games but 850 of the 1,000 recorded hours. Reviewing *Factorio* next would cover a further 100 hours without a single minute of new play. These figures measure catalog coverage. They cannot tell us how accurately a tool predicts career interests.
+**Why are the activity and review percentages different?** The activity catalog has examples for three games. The separate, optional review catalog tracks completed reviews. Reviewing two of four played titles covers half the games but 850 of the 1,000 recorded hours. Reviewing *Factorio* next would cover a further 100 hours without a single minute of new play. These figures measure catalog coverage. They cannot tell us how accurately a tool predicts career interests.
 
 Titles with zero or unknown time stay visible in the counts. Only positive known minutes enter the coverage calculations. A pending or missing catalog entry still counts toward the denominator.
 
@@ -120,7 +142,7 @@ flowchart TD
     C[Steam response or offline demo] --> B
     B --> I[Separate known utilities]
     I --> D[Analyze playtime and coverage]
-    E[Versioned game catalog] --> D
+    E[Activity examples and optional reviews] --> D
     D --> F[Terminal summary]
     D --> G[JSON output]
     D --> H[Local HTML report]

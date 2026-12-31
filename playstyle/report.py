@@ -6,6 +6,7 @@ from pathlib import Path
 from string import Template
 from tempfile import NamedTemporaryFile
 
+from .activities import QUESTIONS, Pattern, View
 from .analysis import Summary
 from .display import EXCLUSION_LABEL, SOFTWARE_NOTE, date_utc, duration, percent, plain
 from .inputs import InputError
@@ -39,36 +40,105 @@ def _concentration(summary: Summary) -> str:
         )
 
     return (
-        '<section class="panel mix"><input id="omit" type="checkbox" autocomplete="off">'
+        '<input id="omit" type="checkbox" autocomplete="off"><section class="panel mix">'
         '<div class="top"><h2>Where your time goes</h2>'
         f'<label for="omit">Set aside {_text(summary.played[0].title)}</label></div>'
         + view(0, c.top_three_minutes, summary.total_minutes, c.top_three_share)
         + view(1, c.next_two_minutes, c.remaining_minutes, c.next_two_share)
-        + '<p>This comparison uses recorded lifetime minutes. Changing it leaves the rest of the report intact.</p>'
+        + '<p>Set aside the leading game to compare the remaining hours and shared activities. Your history stays intact.</p>'
         '</section>'
     )
 
 
-# One draft question. Evidence and limitations are in docs/methodology/game-reviews.md.
-_DEFENSE_SCENES = {
-    "294100": "defending a colony during a raid",
-    "251570": "holding a fort against a horde",
-    "427520": "protecting a factory from attacks",
-}
+def _patterns(summary: Summary) -> str:
+    report = summary.activities
+    if not report:
+        return ""
+
+    def row(group: Pattern, mapped: int) -> str:
+        cells = "".join(
+            f'<i class="part-{min(e.rank - 1, 3)}" style="width:{100 / mapped:.4f}%"></i>'
+            for e in group.examples
+        )
+        examples = "".join(
+            f'<li><b>{_text(e.title)}</b> {_text(e.scene)}</li>' for e in group.examples
+        )
+        first = group.examples[0]
+        alternative = first.alternative[0].lower() + first.alternative[1:]
+        return (
+            f'<details class="activity"><summary><span>{_text(group.label)}</span>'
+            f'<span class="blocks" aria-hidden="true">{cells}</span>'
+            f'<b>{len(group.examples)} games</b></summary>'
+            f'<ul>{examples}</ul><p>{_text(group.question)}</p>'
+            f'<p>You might also play {_text(first.title)} to {_text(alternative)}</p></details>'
+        )
+
+    def view(data: View, skip: bool) -> str:
+        rows = "".join(row(group, data.mapped) for group in data.patterns)
+        if not rows:
+            rows = '<p>No activity has examples in two played games in this view yet.</p>'
+        note = ""
+        if skip:
+            remaining = {p.code for p in data.patterns}
+            lost = [f"“{p.label}”" for p in report.full.patterns if p.code not in remaining]
+            if lost:
+                names = " and ".join(lost) if len(lost) <= 2 else ", ".join(lost[:-1]) + " and " + lost[-1]
+                verb = "has" if len(lost) == 1 else "each have"
+                message = f"{names} {verb} only one example left."
+            elif remaining:
+                message = "every shared activity still has at least two examples."
+            else:
+                message = "there are no shared examples yet."
+            note = f'<p class="sensitivity">With {_text(summary.played[0].title)} set aside, {_text(message)}</p>'
+        return (
+            f'<div class="patterns-{int(skip)}"><div class="pattern-head"><h2>Shared activities</h2>'
+            f'<span>{data.mapped} of {data.played} games mapped · '
+            f'{escape(percent(data.mapped_minutes / data.minutes))} of recorded time</span></div>'
+            f'{note}<p>Each block is a mapped game that offers the activity. Open a row to compare examples. '
+            'Hours alone cannot show which activities you chose.</p>'
+            f'{rows}</div>'
+        )
+
+    alternate = view(report.without_first, True) if report.without_first else ""
+    return f'<section class="panel patterns">{view(report.full, False)}{alternate}</section>'
+
+
+def _gaps(summary: Summary) -> str:
+    report = summary.activities
+    if not report:
+        return ""
+    status = {
+        "not_requested": "", "unavailable": "Lookup unavailable",
+        "no_objectives": "No usable public objectives", "no_match": "No matching objective", "draft": "Draft",
+    }
+    rows = []
+    for gap in report.gaps:
+        leads = "".join(
+            f'<p><b>{_text(QUESTIONS[code][0])}</b> · {_text(text)}</p>' for code, text in gap.suggestions
+        )
+        rows.append(f'<li><strong>{_text(gap.title)}</strong> · {duration(gap.minutes)} '
+                    f'{status[gap.status]}{leads}</li>')
+    note = "Every played game has at least one example." if not rows else (
+        "Next games to check in the full library, ranked by recorded minutes. "
+        + ("Draft matches come from public achievement descriptions. They stay outside the analysis."
+           if report.gaps[0].status != "not_requested" else
+           "To look for draft activities, add <code>--suggest-activities</code> to a live Steam import.")
+    )
+    return (f'<div class="gaps"><h3>Activity catalog · {_text(report.version)}</h3>'
+            f'<p>{note}</p><ul>{"".join(rows)}</ul></div>')
 
 
 def _question(summary: Summary) -> str:
-    if summary.source != "steam":
+    if not summary.activities:
         return ""
-    matches = [g for g in summary.played[:3] if g.game_id in _DEFENSE_SCENES]
+    matches = [e for group in summary.activities.full.patterns if group.code == "fortify"
+               for e in group.examples if e.rank <= 3]
     if len(matches) < 2:
         return ""
-    examples = "".join(
-        f'<li><b>{_text(g.title)}</b> · {_DEFENSE_SCENES[g.game_id]}</li>' for g in matches
-    )
+    examples = "".join(f'<li><b>{_text(e.title)}</b> · {_text(e.scene)}</li>' for e in matches)
     return (
         '<section class="panel question"><h2>Which part would you replay?</h2>'
-        '<p>These games in your top three let you prepare defenses and see how they hold up. '
+        '<p>These games in your full library’s top three let you prepare defenses and see how they hold up. '
         'Did the same part appeal to you in each game?</p>'
         f'<ul>{examples}</ul>'
         '<p>Try a work example. Imagine a venue with three staff, two entrances and 300 people '
@@ -145,8 +215,8 @@ def _utilities(summary: Summary) -> str:
 
 def _coverage(summary: Summary) -> str:
     if summary.catalog_version is None:
-        return ('<p>Coverage unavailable. This library has no applicable catalog. '
-                'The demo reviews are excluded from personal reports.</p>')
+        return ('<p>Coverage unavailable for separate game reviews. '
+                'Activity examples do not count as completed reviews.</p>')
     label = "Synthetic catalog" if summary.catalog_synthetic else "Catalog"
     caption = f"{label} · {_text(summary.catalog_version)}"
     if summary.time_coverage is None:
@@ -194,7 +264,8 @@ def render_html(summary: Summary) -> str:
         source=_text(summary.source.upper()),
         kind="Synthetic data" if summary.synthetic else "Personal library",
         time=duration(summary.total_minutes),
-        concentration=_concentration(summary), question=_question(summary),
+        concentration=_concentration(summary), patterns=_patterns(summary), question=_question(summary),
+        gaps=_gaps(summary), show_reviews=" open" if summary.catalog_version else "",
         total=summary.total_titles, played=summary.played_titles,
         zero=summary.zero_titles, unknown=summary.unknown_titles,
         controls=controls, lifetime=_history(summary, recent=False), recent=extra,

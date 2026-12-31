@@ -12,7 +12,20 @@ A game review should help a player recognize a choice they made. A useful entry 
 4. **Review the interpretation.** What must have happened? What else could explain it? Which single question would distinguish two explanations? Document what the evidence leaves open. A reviewer can approve, narrow or reject a proposed connection.
 5. **Keep decisions separate.** A reviewed catalog entry describes what a game offers. A player can confirm or reject a proposed activity. Performance on an independent work sample is a separate observation.
 
-A future importer can draft candidates and flag changed definitions. Treat a price change alone as insufficient reason to repeat a review. Keep draft entries pending. Publish a new catalog version when approved entries change. The current code reads review statuses only. It performs no automatic catalog harvest or career scoring.
+The optional importer drafts candidates from public achievement definitions. Publish a new catalog version when game examples change. Review changed mechanics before changing examples.
+
+## Activity catalog
+
+The [packaged examples](../../playstyle/activities.json) are a small, deliberately strategy-heavy sample. Each entry names the game, links the sources, describes concrete decisions and suggests another reason to play. The check date applies to this snapshot. Sources include store descriptions, manuals and community guides. Game builds, expansions, settings and mods can change which choices a player sees.
+
+1. Match filtered games with positive lifetime minutes by platform and AppID. Count a game once toward mapped time even when it has several examples.
+2. Group examples by activity. Show a row only when at least two distinct games support it. Sort by number of games, then label. A short trial and a long-running game each contribute one example. This choice limits the influence of idle time and can overstate the importance of a brief trial.
+3. Recompute the groups and both mapping totals with the leading game omitted. An activity falling below two games disappears from that view. Open each row to see specific decisions and a question that might disprove the interpretation.
+4. Queue the three largest gaps by known minutes. With `--suggest-activities`, request public, visible English objectives for those games. The [rules](../../playstyle/discovery.py) retain up to one draft per activity and game. Repeated milestones add no weight. A missing schema, an unsupported language or an ambiguous description can yield nothing. Games without achievements remain eligible for sourced examples.
+
+A source describes what a game offers. The activity catalog does not measure time spent on that action, grant an independent review or establish a player's preference. Its examples reflect what we chose to document. Frequent patterns in a strategy-heavy sample may be common among strategy players generally.
+
+**Adding a game.** Verify the edition and condition, then add a single entry under its AppID with sources, an example for each defensible activity and an alternative motivation. Update the catalog version and check date. Run the offline tests. Keep player histories and raw API responses out of the catalog. An example added once works for every future matching library.
 
 ## Three Steam sources for achievements
 
@@ -56,15 +69,7 @@ Allow more than one choice. The same player might enjoy both steady operation an
 
 ## One question across games
 
-The HTML report tries one draft question about preparing for an attack. These are opportunities a game offers. They confer no catalog coverage. Source check on December 29, 2026, with no claim about a specific game build.
-
-| Steam AppID | Possible activity and source | Another reason to play |
-| --- | --- | --- |
-| 294100 | [RimWorld](https://store.steampowered.com/app/294100/RimWorld/) lets you prepare a colony for raids. | Follow an unfolding story. |
-| 251570 | [7 Days to Die](https://7daystodie.wiki.gg/wiki/Building_A_Fort) lets you fortify a base against a horde. | Explore with friends while someone else builds. |
-| 427520 | [Factorio](https://store.steampowered.com/app/427520/Factorio/) lets you protect a factory from attacks. | Optimize production and avoid combat. |
-
-Show the question only if at least two of the first three games by positive lifetime minutes match these Steam IDs. This keeps the prototype focused on prominent games. It can miss a recent favorite and a single long-running game can change which titles qualify. The comparison chart's temporary switch leaves this selection alone.
+The venue exercise uses the same defense examples as the activity catalog. It appears when at least two of the top three games in the full library support preparing defenses. The temporary comparison switch leaves the exercise, history and independent review status alone.
 
 The player can explore planning, monitoring, improvising or rejecting the premise. Each prompt offers a way to think about a work situation. The venue scenario is illustrative. No choice updates the catalog, saves a response or rates professional ability.
 
